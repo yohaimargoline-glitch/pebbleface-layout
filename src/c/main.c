@@ -1430,7 +1430,10 @@ static const unsigned char DV_ORD[7] = {4, 5, 6, 0, 1, 2, 3};   // colonnes, de 
 
 // ---------- Prototype : disposition personnalisable, emplacements en bandes (4 elements de test) ----------
 // Chaque bande = un element + une taille. Fonction unique de dessin, generique par element.
-typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY } SlotItem;
+typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY,
+  SLOT_SUN, SLOT_FETE, SLOT_MOLAD, SLOT_ROSHCHODESH, SLOT_PARACHA, SLOT_WEATHER_NOW,
+  SLOT_STEPS, SLOT_SLEEP, SLOT_CALORIES, SLOT_DISTANCE, SLOT_ACTIVE_MIN, SLOT_HEARTRATE,
+  SLOT_MOON, SLOT_BLUETOOTH } SlotItem;
 typedef enum { SZ_S, SZ_M, SZ_L } SlotSize;
 typedef struct { SlotItem item; SlotSize size; } SlotCfg;
 
@@ -1438,10 +1441,16 @@ typedef struct { SlotItem item; SlotSize size; } SlotCfg;
 static SlotCfg s_slots[MAX_SLOTS] = {
   { SLOT_HDATE,   SZ_S },
   { SLOT_GDATE,   SZ_S },
+  { SLOT_SUN,     SZ_S },
   { SLOT_CLOCK,   SZ_L },
+  { SLOT_FETE,    SZ_S },
+  { SLOT_MOLAD,   SZ_S },
+  { SLOT_STEPS,   SZ_S },
+  { SLOT_MOON,    SZ_S },
   { SLOT_BATTERY, SZ_S },
+  { SLOT_BLUETOOTH, SZ_S },
 };
-static int s_nslots = 4;
+static int s_nslots = 10;
 
 static int slot_h(SlotSize sz) { return sz == SZ_S ? 20 : sz == SZ_M ? 30 : 60; }
 
@@ -1469,6 +1478,91 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int y, int h) {
     }
     case SLOT_BATTERY:
       draw_battery(ctx, (W - 20) / 2, y + (h - 9) / 2);
+      break;
+    case SLOT_SUN: {   // lever/coucher simplifie : deux heures cote a cote
+      static char b1[8], b2[8];
+      time_or_dash(b1, sizeof b1, s_g.z->netz, 1);
+      time_or_dash(b2, sizeof b2, s_g.z->shkia, 2);
+      draw_sun_icon(ctx, 2, y + (h - 13) / 2, true, C_BG);
+      text(ctx, b1, s_g.fn, GRect(24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
+      draw_sun_icon(ctx, W / 2 + 2, y + (h - 13) / 2, false, C_BG);
+      text(ctx, b2, s_g.fn, GRect(W / 2 + 24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
+      break;
+    }
+    case SLOT_FETE:        s_g.ry[8] = y; s_g.ry[9] = y + h; sec_fete(ctx); break;
+    case SLOT_MOLAD:       s_g.ry[4] = y; s_g.ry[5] = y + h; draw_molad(ctx, s_g.ry, W, s_g.now, s_g.today_rd,
+                              s_g.fn, s_g.fb, s_g.hef, s_g.fh, s_g.hh); break;
+    case SLOT_ROSHCHODESH:  s_g.ry[5] = y; s_g.ry[6] = y + h; draw_rosh_chodesh(ctx, s_g.ry, W, s_g.hd,
+                              s_g.fn, s_g.fb, s_g.hef, s_g.fh, s_g.hh); break;
+    case SLOT_PARACHA:
+      text_l(ctx, s_g.chag ? pnc : pn1, s_g.fn, s_g.hef, GRect(2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
+             GTextAlignmentCenter, C_GOLD);
+      break;
+    case SLOT_WEATHER_NOW: s_g.ry[3] = y; s_g.ry[4] = y + h; sec_meteo(ctx); break;
+    case SLOT_STEPS: {
+      static char b[16]; int steps = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricStepCount, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        steps = (int)health_service_sum_today(HealthMetricStepCount);
+      if (steps < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d", steps);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_SLEEP: {
+      static char b[16]; int slp = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricSleepSeconds, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        slp = (int)(health_service_sum_today(HealthMetricSleepSeconds) / 60);
+      if (slp < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%dh%02d", slp / 60, slp % 60);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_CALORIES: {
+      static char b[16]; int kc = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricActiveKCalories, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        kc = (int)health_service_sum_today(HealthMetricActiveKCalories);
+      if (kc < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d kcal", kc);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_DISTANCE: {
+      static char b[16]; int m = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricWalkedDistanceMeters, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        m = (int)health_service_sum_today(HealthMetricWalkedDistanceMeters);
+      if (m < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d.%01d km", m / 1000, (m % 1000) / 100);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_ACTIVE_MIN: {
+      static char b[16]; int sec = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricActiveSeconds, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        sec = (int)health_service_sum_today(HealthMetricActiveSeconds);
+      if (sec < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d min", sec / 60);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_HEARTRATE: {
+      static char b[16]; int bpm = -1;
+      time_t t0 = time_start_of_today(), t1 = s_g.now;
+      if (health_service_metric_accessible(HealthMetricHeartRateBPM, t0, t1) & HealthServiceAccessibilityMaskAvailable)
+        bpm = (int)health_service_sum_today(HealthMetricHeartRateBPM);
+      if (bpm < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d bpm", bpm);
+      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_MOON: {
+      double jd = greg_to_rd(lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday) + 1721424.5
+                  + (s_g.nowm - s_g.off) / 1440.0;
+      draw_moon(ctx, W / 2, y + h / 2, h / 2 - 2 < 10 ? h / 2 - 2 : 10, moon_phase(jd));
+      break;
+    }
+    case SLOT_BLUETOOTH:
+      graphics_context_set_fill_color(ctx, s_bt ? PBL_IF_COLOR_ELSE(GColorVividCerulean, GColorWhite)
+                                                : PBL_IF_COLOR_ELSE(GColorRed, GColorBlack));
+      graphics_fill_circle(ctx, GPoint(W / 2, y + h / 2), 4);
       break;
     default: break;
   }
