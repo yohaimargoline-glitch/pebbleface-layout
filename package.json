@@ -1,0 +1,187 @@
+{
+    "author": "Zmanim Color",
+    "dependencies": {},
+    "keywords": [
+        "pebble-app"
+    ],
+    "name": "zmanim-color",
+    "pebble": {
+        "capabilities": [
+            "location",
+            "configurable",
+            "health"
+        ],
+        "displayName": "Zmanim Color",
+        "enableMultiJS": true,
+        "manifestVersion": 2,
+        "messageKeys": [
+            "LAT",
+            "LON",
+            "CANDLE",
+            "ISRAEL",
+            "LANG",
+            "STYLE",
+            "BIGZ",
+            "PAT",
+            "OPTS",
+            "FMT",
+            "CITYNAME",
+            "TZOFF",
+            "SIMPLE",
+            "LBLPOS",
+            "CELLCOL",
+            "TEMP",
+            "WCODE",
+            "WDAY",
+            "FC",
+            "SLEEPG",
+            "ZTZ",
+            "PLAT"
+        ],
+        "projectType": "native",
+        "resources": {
+            "media": [
+                {
+                    "file": "images/icon25.png",
+                    "menuIcon": true,
+                    "name": "MENU_ICON",
+                    "type": "bitmap"
+                },
+                {
+                    "file": "data/hebf14.bin",
+                    "name": "HEBF14",
+                    "type": "raw"
+                },
+                {
+                    "file": "data/names.bin",
+                    "name": "NAMES",
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene0.bin",
+                    "name": "SCENE_0",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene1.bin",
+                    "name": "SCENE_1",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene2.bin",
+                    "name": "SCENE_2",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene3.bin",
+                    "name": "SCENE_3",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene4.bin",
+                    "name": "SCENE_4",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene5.bin",
+                    "name": "SCENE_5",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/scene6.bin",
+                    "name": "SCENE_6",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                },
+                {
+                    "file": "data/picto.bin",
+                    "name": "PICTO",
+                    "targetPlatforms": [
+                        "basalt",
+                        "chalk",
+                        "diorite",
+                        "emery",
+                        "flint",
+                        "gabbro"
+                    ],
+                    "type": "raw"
+                }
+            ]
+        },
+        "sdkVersion": "3",
+        "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite",
+            "emery",
+            "flint",
+            "gabbro"
+        ],
+        "usesPermissions": [
+            "Internet",
+            "Location",
+            "Timeline"
+        ],
+        "uuid": "239aff07-aa32-4ac1-9e74-7553433477b4",
+        "watchapp": {
+            "watchface": true
+        }
+    },
+    "version": "1.0.0"
+}
