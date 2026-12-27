@@ -104,6 +104,7 @@ static int s_fclock = 0, s_flz = 0, s_fdate = 0, s_ftemp = 0;  // formats (0 = s
 static int s_round = 0;           // arrondi : 0 selon l'horaire, 1 toujours inferieur, 2 toujours superieur, 3 au plus proche
 static bool s_simple = false;     // mise en page simplifiee
 static bool s_data = false;       // simplifiee, variante "data" (inspiree de DATALOAD), 144x168 seulement
+static bool s_slot_test = false;  // prototype : disposition personnalisable (desactive par defaut, aucun impact)
 static int s_lblpos = 0;          // position des 3 lettres : 0 cote, 1 au-dessus de l'heure, 2 en dessous
 static bool s_bigz = false;       // horaires en grands chiffres, titres en filigrane
 static GColor s_cellbg, s_force;
@@ -1427,6 +1428,65 @@ static const char *const MON3[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "
 static const TinyWord *const DV_ZW[7] = {&W_ST, &W_SS, &W_YAKIR, &W_AS, &DV_TZ, &DV_PL, &DV_MG};
 static const unsigned char DV_ORD[7] = {4, 5, 6, 0, 1, 2, 3};   // colonnes, de gauche a droite (lecture de droite a gauche : le plus tot a droite)
 
+// ---------- Prototype : disposition personnalisable, emplacements en bandes (4 elements de test) ----------
+// Chaque bande = un element + une taille. Fonction unique de dessin, generique par element.
+typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY } SlotItem;
+typedef enum { SZ_S, SZ_M, SZ_L } SlotSize;
+typedef struct { SlotItem item; SlotSize size; } SlotCfg;
+
+#define MAX_SLOTS 10
+static SlotCfg s_slots[MAX_SLOTS] = {
+  { SLOT_HDATE,   SZ_S },
+  { SLOT_GDATE,   SZ_S },
+  { SLOT_CLOCK,   SZ_L },
+  { SLOT_BATTERY, SZ_S },
+};
+static int s_nslots = 4;
+
+static int slot_h(SlotSize sz) { return sz == SZ_S ? 20 : sz == SZ_M ? 30 : 60; }
+
+static void draw_slot_item(GContext *ctx, SlotItem item, int y, int h) {
+  const int W = s_g.W;
+  switch (item) {
+    case SLOT_HDATE: {
+      static char b[48];
+      heb_date_string(s_g.hd, s_he, b, sizeof b);
+      text_l(ctx, b, s_g.fn, s_g.hef, GRect(2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
+             GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_GDATE: {
+      static char b[24];
+      snprintf(b, sizeof b, "%s %d %s", DOW3[lt.tm_wday % 7], lt.tm_mday, MON3[lt.tm_mon % 12]);
+      text(ctx, b, s_g.fn, GRect(2, y + (h - s_g.fh) / 2, W - 4, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_CLOCK: {
+      static char b[8];
+      fmt_clock(b, sizeof b, lt.tm_hour, lt.tm_min);
+      text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, GRect(0, y + (h - 42) / 2, W, 48), GTextAlignmentCenter, C_TEXT);
+      break;
+    }
+    case SLOT_BATTERY:
+      draw_battery(ctx, (W - 20) / 2, y + (h - 9) / 2);
+      break;
+    default: break;
+  }
+}
+
+// Empile les bandes configurees depuis le haut de l'ecran (prototype : pas encore de persistance ni de reglages).
+static void __attribute__((noinline)) draw_slots_test(GContext *ctx) {
+  graphics_context_set_fill_color(ctx, C_BG);
+  graphics_fill_rect(ctx, GRect(0, 0, s_g.W, s_g.H), 0, GCornerNone);
+  int y = 2;
+  for (int i = 0; i < s_nslots; i++) {
+    int h = slot_h(s_slots[i].size);
+    if (y + h > s_g.H) break;
+    draw_slot_item(ctx, s_slots[i].item, y, h);
+    y += h;
+  }
+}
+
 // Noms courts des fetes, en hebreu (2 variantes : la 2e si la 1re est trop large). Un mot qui veut dire un nombre est ecrit en chiffres.
 static const char *const FS_HE[27][2] = {
   {"", ""}, {"ר״ה", "ר״ה"}, {"גדליה", "צ״ג"}, {"כיפור", "יו״כ"}, {"סוכות", "סוכ׳"}, {"סוכות 2", "סוכ׳ 2"},
@@ -2081,6 +2141,7 @@ static void __attribute__((noinline)) draw_page_data(GContext *ctx) {
 static void draw_page_main(Layer *layer, GContext *ctx, const Day *today,
                            time_t now, int nowm, int off) {
   prepare(layer, today, now, nowm, off);
+  if (s_slot_test) { draw_slots_test(ctx); return; }   // prototype : disposition personnalisable (test)
   if (s_data) { draw_page_data(ctx); return; }
   s_cn = 0;
   RESET_NB();
