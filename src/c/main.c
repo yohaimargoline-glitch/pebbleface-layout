@@ -21,6 +21,7 @@
 #define PK_WCODE    9
 #define PK_WTIME    10
 #define PK_ZTZ      22   // decalage de la ville choisie (minutes)
+#define PK_SLOTS    23   // disposition personnalisable (chaine "CODE:TAILLE:STYLE,...", 220 car. max)
 static int s_ztz = NO_ZONE;       // decalage de la ville choisie (minutes), envoye par le telephone : toute l'heure suit la ville
 static bool s_ztzset = false;
 static int eff_off(time_t now);
@@ -2099,6 +2100,62 @@ static SlotCfg s_slots[MAX_SLOTS] = {
 };
 static int s_nslots = 4;
 
+// Code texte <-> element, pour (de)serialiser la disposition envoyee par le telephone (cle SLOTS).
+static SlotItem slot_item_from_code(const char *s) {
+  if (!strcmp(s, "CLOCK"))     return SLOT_CLOCK;
+  if (!strcmp(s, "HDATE"))     return SLOT_HDATE;
+  if (!strcmp(s, "GDATE"))     return SLOT_GDATE;
+  if (!strcmp(s, "BATTERY"))   return SLOT_BATTERY;
+  if (!strcmp(s, "SUN"))       return SLOT_SUN;
+  if (!strcmp(s, "FETE"))      return SLOT_FETE;
+  if (!strcmp(s, "MOLAD"))     return SLOT_MOLAD;
+  if (!strcmp(s, "ROSHCH"))    return SLOT_ROSHCHODESH;
+  if (!strcmp(s, "PARACHA"))   return SLOT_PARACHA;
+  if (!strcmp(s, "WEATHER"))   return SLOT_WEATHER_NOW;
+  if (!strcmp(s, "STEPS"))     return SLOT_STEPS;
+  if (!strcmp(s, "SLEEP"))     return SLOT_SLEEP;
+  if (!strcmp(s, "CAL"))       return SLOT_CALORIES;
+  if (!strcmp(s, "DIST"))      return SLOT_DISTANCE;
+  if (!strcmp(s, "ACTIVE"))    return SLOT_ACTIVE_MIN;
+  if (!strcmp(s, "HR"))        return SLOT_HEARTRATE;
+  if (!strcmp(s, "MOON"))      return SLOT_MOON;
+  if (!strcmp(s, "BT"))        return SLOT_BLUETOOTH;
+  if (!strcmp(s, "HORAIRES"))  return SLOT_HORAIRES;
+  if (!strcmp(s, "FORECAST7")) return SLOT_FORECAST7;
+  return SLOT_NONE;
+}
+
+// Lit une disposition "CODE:TAILLE:STYLE,CODE:TAILLE:STYLE,..." (ex: "GDATE:S:0,CLOCK:L:0")
+// envoyee par la page de reglages, et remplace s_slots/s_nslots. Ignore ce qu'elle ne reconnait
+// pas (compat future) ; si rien n'est reconnu, la disposition de test ci-dessus reste en place.
+static void parse_slots(const char *str) {
+  if (!str || !str[0]) return;
+  static char buf[220];
+  strncpy(buf, str, sizeof buf - 1); buf[sizeof buf - 1] = 0;
+  int n = 0;
+  char *p = buf;
+  while (p && *p && n < MAX_SLOTS) {
+    char *comma = strchr(p, ',');
+    if (comma) *comma = 0;
+    char *c1 = strchr(p, ':');
+    if (c1) {
+      *c1 = 0;
+      char *c2 = strchr(c1 + 1, ':');
+      char szc = c1[1];
+      int style = c2 ? atoi(c2 + 1) : 0;
+      SlotItem it = slot_item_from_code(p);
+      if (it != SLOT_NONE) {
+        s_slots[n].item = it;
+        s_slots[n].size = szc == 'L' ? SZ_L : szc == 'M' ? SZ_M : SZ_S;
+        s_slots[n].style = style;
+        n++;
+      }
+    }
+    p = comma ? comma + 1 : NULL;
+  }
+  if (n > 0) s_nslots = n;
+}
+
 static int slot_h(SlotSize sz) { return sz == SZ_S ? 20 : sz == SZ_M ? 30 : 60; }
 
 static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h) {
@@ -2699,6 +2756,11 @@ static void inbox_handler(DictionaryIterator *it, void *ctx) {
     memcpy(s_cc, (const uint8_t *)t->value, 40);
     persist_write_data(PK_CELLCOL, s_cc, 40);
   }
+  if ((t = dict_find(it, MESSAGE_KEY_SLOTS))) {
+    persist_write_string(PK_SLOTS, t->value->cstring);
+    parse_slots(t->value->cstring);
+    s_slot_test = s_nslots > 0;
+  }
   if ((t = dict_find(it, MESSAGE_KEY_BIGZ))) {
     s_bigz = t->value->int32 == 1;
     persist_write_int(PK_BIGZ, t->value->int32);
@@ -2746,6 +2808,12 @@ static void load_settings(void) {
   if (persist_exists(PK_FC)) persist_read_data(PK_FC, &s_fc, sizeof s_fc);
   if (persist_exists(PK_LBL)) { s_lblpos = persist_read_int(PK_LBL); if (s_lblpos < 0 || s_lblpos > 2) s_lblpos = 0; }
   if (persist_exists(PK_CELLCOL)) persist_read_data(PK_CELLCOL, s_cc, 40);
+  if (persist_exists(PK_SLOTS)) {
+    static char s_slots_buf[220];
+    persist_read_string(PK_SLOTS, s_slots_buf, sizeof s_slots_buf);
+    parse_slots(s_slots_buf);
+    s_slot_test = s_nslots > 0;
+  }
   if (persist_exists(PK_BIGZ)) s_bigz = persist_read_int(PK_BIGZ) == 1;
   if (persist_exists(PK_CITY)) persist_read_string(PK_CITY, s_city, sizeof s_city);
   if (persist_exists(PK_WTIME)) {

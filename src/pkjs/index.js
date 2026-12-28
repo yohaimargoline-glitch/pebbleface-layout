@@ -670,8 +670,71 @@ function pageMain(cur, C, S, plat, LO) {
       h += '<div id="w_' + s[0] + '">' + (s[0] === 'pat' ? '<div id="patbox" style="display:none">' + sel1 + '</div>' : sel1) + '</div>';
     }
   });
+  // Prototype : disposition personnalisable (empilement libre, sans grille figee).
+  // Catalogue limite a 3 elements pour cette premiere validation de bout en bout.
+  var SLOTS_CAT = [
+    { code: 'HDATE', label: 'Date hebraique' },
+    { code: 'CLOCK', label: 'Horloge' },
+    { code: 'BATTERY', label: 'Batterie' }
+  ];
+  var SZ_LABEL = { S: 'Petit', M: 'Moyen', L: 'Grand' };
+  function parseSlotsStr(str) {
+    var out = [];
+    (str || '').split(',').forEach(function (p) {
+      var parts = p.split(':');
+      if (parts[0] && SZ_LABEL[parts[1]]) out.push({ code: parts[0], size: parts[1] });
+    });
+    return out;
+  }
+  var slotsOrder = parseSlotsStr(cur.slots);
+  if (!slotsOrder.length) slotsOrder = [{ code: 'HDATE', size: 'S' }, { code: 'CLOCK', size: 'L' }, { code: 'BATTERY', size: 'S' }];
+  function slotLabel(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.label : code; }
+  function renderSlots() {
+    var html = '<div id="slotlist" style="margin:8px 0">';
+    slotsOrder.forEach(function (it, i) {
+      html += '<div style="display:flex;align-items:center;gap:6px;background:#1b2a55;border-radius:8px;padding:8px 10px;margin-bottom:6px">' +
+        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) + '</div>' +
+        '<select data-si="' + i + '" class="szsel" style="width:88px;padding:4px">' +
+        ['S', 'M', 'L'].map(function (s) { return '<option value="' + s + '"' + (s === it.size ? ' selected' : '') + '>' + SZ_LABEL[s] + '</option>'; }).join('') +
+        '</select>' +
+        '<button type="button" data-up="' + i + '" style="padding:6px 10px">&#9650;</button>' +
+        '<button type="button" data-dn="' + i + '" style="padding:6px 10px">&#9660;</button>' +
+        '<button type="button" data-rm="' + i + '" style="padding:6px 10px;color:#ff6666">&times;</button>' +
+        '</div>';
+    });
+    html += '</div>';
+    var remaining = SLOTS_CAT.filter(function (c) { return !slotsOrder.some(function (it) { return it.code === c.code; }); });
+    if (remaining.length) {
+      html += '<select id="slotadd" style="margin-bottom:8px"><option value="">+ Ajouter un element</option>' +
+        remaining.map(function (c) { return '<option value="' + c.code + '">' + c.label + '</option>'; }).join('') + '</select>';
+    }
+    $('slotbox').innerHTML = html;
+    var sels = $('slotbox').querySelectorAll('.szsel');
+    for (var si = 0; si < sels.length; si++) sels[si].onchange = function () { slotsOrder[parseInt(this.getAttribute('data-si'), 10)].size = this.value; };
+    var ups = $('slotbox').querySelectorAll('[data-up]');
+    for (var u = 0; u < ups.length; u++) ups[u].onclick = function () {
+      var i = parseInt(this.getAttribute('data-up'), 10);
+      if (i > 0) { var t = slotsOrder[i - 1]; slotsOrder[i - 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
+    };
+    var dns = $('slotbox').querySelectorAll('[data-dn]');
+    for (var d = 0; d < dns.length; d++) dns[d].onclick = function () {
+      var i = parseInt(this.getAttribute('data-dn'), 10);
+      if (i < slotsOrder.length - 1) { var t = slotsOrder[i + 1]; slotsOrder[i + 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
+    };
+    var rms = $('slotbox').querySelectorAll('[data-rm]');
+    for (var rI = 0; rI < rms.length; rI++) rms[rI].onclick = function () {
+      slotsOrder.splice(parseInt(this.getAttribute('data-rm'), 10), 1); renderSlots();
+    };
+    if ($('slotadd')) $('slotadd').onchange = function () {
+      if (this.value) { slotsOrder.push({ code: this.value, size: 'S' }); renderSlots(); }
+    };
+  }
+  h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
+       '<small>Petit = env. 20px, Moyen = env. 30px, Grand = env. 60px. Empilement libre, sans grille figee.</small>' +
+       '<div id="slotbox"></div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
   $('app').innerHTML = h;
+  renderSlots();
   ids.forEach(function (k) { $(k).value = cur[k]; });
   $('city').addEventListener('change', function () { $('tzoff').value = String(cityOff($('city').value)); });
   $('tzdef').onclick = function () { $('tzoff').value = String(cityOff($('city').value)); };
@@ -705,7 +768,8 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC) };
+    var slotsStr = slotsOrder.map(function (it) { return it.code + ':' + it.size + ':0'; }).join(',');
+    var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });
     var q = (location.search.match(/return_to=([^&]+)/) || [])[1];
     var r = q ? decodeURIComponent(q) : 'pebblejs://close#';
@@ -745,7 +809,8 @@ function configHtml() {
     o_lehumra: localStorage.getItem('o_lehumra') || '0',
     o_round: localStorage.getItem('o_round') || '0',
     o_round: localStorage.getItem('o_round') || '0',
-    wx_src: localStorage.getItem('wx_src') || 'Open-Meteo'
+    wx_src: localStorage.getItem('wx_src') || 'Open-Meteo',
+    slots: localStorage.getItem('slots') || ''
   };
   return '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -783,6 +848,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
   localStorage.setItem('lbl', o.lbl || '0');
   localStorage.setItem('cc', o.cc || '[]');
   localStorage.setItem('pat', o.pat || '0');
+  localStorage.setItem('slots', o.slots || '');
   ['o_alot', 'o_tzeit', 'o_base', 'o_lehumra', 'o_round', 'f_clock', 'f_lz', 'f_date', 'f_temp', 'f_inv'].forEach(function (k) { localStorage.setItem(k, o[k] || '0'); });
 
   var msg = {
@@ -848,8 +914,10 @@ Pebble.addEventListener('webviewclosed', function (e) {
       for (var qi = 0; qi < 40; qi++) D.CELLCOL.push(parseInt(cc[qi], 10) || 0);
     } catch (err3) { D = null; }
   }
+  var E = o.slots ? { SLOTS: o.slots } : null;
   sendToWatch(A, function () { sendToWatch(B, function () { sendToWatch(C, function () {
-    if (D) sendToWatch(D, wxNow); else wxNow();
+    function afterD() { if (E) sendToWatch(E, wxNow); else wxNow(); }
+    if (D) sendToWatch(D, afterD); else afterD();
   }); }); });
   if (o.mode === 'gps') pushGps(true);
 });

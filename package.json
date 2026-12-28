@@ -36,7 +36,8 @@
             "FC",
             "SLEEPG",
             "ZTZ",
-            "PLAT"
+            "PLAT",
+            "SLOTS"
         ],
         "projectType": "native",
         "resources": {
