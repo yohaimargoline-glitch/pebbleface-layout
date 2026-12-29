@@ -735,34 +735,39 @@ function pageMain(cur, C, S, plat, LO) {
     var box = $('slotpanel');
     if (sel < 0) { box.innerHTML = ''; return; }
     var it = items[sel];
+    // Boutons compacts : width:auto annule la largeur pleine ligne imposee par le style general des boutons.
+    var BTN = 'display:inline-block;width:auto;margin:2px;';
     function field(key, label) {
-      return '<label style="display:inline-block;width:46%;margin:6px 2% 6px 0;font-size:13px">' + label + '<br>' +
-        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:100%;font-size:16px;padding:6px;box-sizing:border-box"></label>';
+      return '<label style="display:block;font-size:12px">' + label +
+        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="display:block;width:100%;font-size:15px;padding:5px;box-sizing:border-box;margin-top:2px"></label>';
     }
     function arrow(k, d, s) {
-      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="width:60px;height:48px;font-size:20px;padding:0">' + s + '</button>';
+      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="' + BTN + 'width:44px;height:44px;font-size:18px;padding:0">' + s + '</button>';
     }
-    var cross = '<div style="display:grid;grid-template-columns:60px 60px 60px;gap:4px;justify-content:center;margin:10px 0">' +
+    var cross = '<div style="display:grid;grid-template-columns:44px 44px 44px;gap:4px;justify-content:center">' +
       '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
-      arrow('x', -1, '&#9664;') + '<span style="font-size:12px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
+      arrow('x', -1, '&#9664;') + '<span style="font-size:11px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
       '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
     var steps = [1, 5, 10].map(function (s) {
-      return '<button type="button" data-act="pas" data-v="' + s + '" style="padding:6px 12px;margin:2px;' +
+      return '<button type="button" data-act="pas" data-v="' + s + '" style="' + BTN + 'padding:6px 10px;' +
         (s === STEP ? 'background:#ffb300;color:#000' : '') + '">' + s + ' px</button>';
     }).join('');
     box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
-      '<div style="font-size:13px;margin-bottom:6px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
-      '<div style="font-size:13px">Pas de deplacement : ' + steps + '</div>' +
-      cross +
-      '<div>' + field('x', 'X') + field('y', 'Y') + '</div>' +
-      '<div>' + field('w', 'W (largeur)') + field('h', 'H (hauteur)') + '</div>' +
-      (catOf(it.code).outline ? '<div style="margin:6px 0;font-size:13px">Contour : <select data-k="outline">' +
+      '<div style="font-size:13px;margin-bottom:4px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
+      '<div style="font-size:12px;margin-bottom:6px">Pas : ' + steps + '</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">' +
+        '<div>' + cross + '</div>' +
+        '<div style="flex:1 1 120px;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+          field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') + '</div>' +
+      '</div>' +
+      (catOf(it.code).outline ? '<div style="margin:8px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;padding:4px">' +
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
         '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
-      '<div style="margin-top:6px"><button type="button" data-act="ctrh" style="padding:4px 8px">Centrer H</button> ' +
-      '<button type="button" data-act="ctrv" style="padding:4px 8px">Centrer V</button> ' +
-      '<button type="button" data-act="full" style="padding:4px 8px">Pleine largeur</button></div></div>';
+      '<div style="margin-top:6px">' +
+        '<button type="button" data-act="ctrh" style="' + BTN + 'padding:6px 10px">Centrer H</button>' +
+        '<button type="button" data-act="ctrv" style="' + BTN + 'padding:6px 10px">Centrer V</button>' +
+        '<button type="button" data-act="full" style="' + BTN + 'padding:6px 10px">Pleine largeur</button></div></div>';
   }
   function renderLayers() {
     var html = items.map(function (it, i) {
@@ -836,8 +841,9 @@ function pageMain(cur, C, S, plat, LO) {
   h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
-       '<canvas id="slotcv" style="display:block;margin:8px 0;border:1px solid #445;max-width:100%;touch-action:manipulation"></canvas>' +
-       '<div id="slotpanel"></div>' +
+       '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin:8px 0">' +
+       '<canvas id="slotcv" style="display:block;border:1px solid #445;max-width:100%;touch-action:manipulation;flex:0 0 auto"></canvas>' +
+       '<div id="slotpanel" style="flex:1 1 250px;min-width:0;max-width:420px"></div></div>' +
        '<div id="slotlayers" style="margin:8px 0"></div>' +
        '<div id="slotwarn" style="color:#ff8080;font-size:13px"></div>' +
        '</div>';
