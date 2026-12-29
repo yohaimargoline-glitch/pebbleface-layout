@@ -698,9 +698,11 @@ function pageMain(cur, C, S, plat, LO) {
   var SCALE = 2;   // zoom de l'apercu : 1 pixel de montre = 2 pixels a l'ecran
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
-    { code: 'HDATE', x: 2, y: 2, w: 140, h: 26, style: 0, outline: 0 },
-    { code: 'CLOCK', x: 2, y: 28, w: 140, h: 65, style: 0, outline: 0 },
-    { code: 'BATTERY', x: 2, y: 93, w: 140, h: 20, style: 0, outline: 0 }
+    // Positions reprises du layout "data" (dv_hdate en y 1, zone heure y 43..98, batterie en x 110 y 73).
+    // L'horloge s'arrete a x 104 pour ne pas chevaucher la batterie ; a ajuster dans l'apercu.
+    { code: 'HDATE', x: 0, y: 1, w: 144, h: 13, style: 0, outline: 0 },
+    { code: 'CLOCK', x: 0, y: 43, w: 104, h: 56, style: 0, outline: 0 },
+    { code: 'BATTERY', x: 110, y: 73, w: 20, h: 12, style: 0, outline: 0 }
   ];
   var sel = items.length ? 0 : -1;   // element selectionne (index dans items, -1 = aucun)
   function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
