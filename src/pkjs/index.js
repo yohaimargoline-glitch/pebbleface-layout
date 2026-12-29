@@ -675,19 +675,19 @@ function pageMain(cur, C, S, plat, LO) {
   // (memes unites que la montre, qui les met a l'echelle via DX()/DY()).
   // Catalogue limite a 3 elements pour cette premiere validation.
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', h: 26, sample: 'תשפ״ו' },
-    { code: 'CLOCK', label: 'Horloge', h: 65, sample: '10:59' },
+    { code: 'HDATE', label: 'Date hebraique', h: 26, sample: 'תשפ״ו', outline: true },
+    { code: 'CLOCK', label: 'Horloge', h: 65, sample: '10:59', outline: true },
     { code: 'BATTERY', label: 'Batterie', h: 20, sample: 'Batterie 61 %' }
   ];
   function catOf(code) { return SLOTS_CAT.filter(function (c) { return c.code === code; })[0] || null; }
   function slotLabel(code) { var f = catOf(code); return f ? f.label : code; }
   function sampleOf(code) { var f = catOf(code); return f ? f.sample : code; }
-  // Format envoye a la montre : "CODE:X:Y:W:H:STYLE,..." (lu par parse_slots dans src/c/main.c).
+  // Format envoye a la montre : "CODE:X:Y:W:H:STYLE:CONTOUR,..." (lu par parse_slots dans src/c/main.c).
   function parseSlotsStr(str) {
     var out = [];
     (str || '').split(',').forEach(function (p) {
       var f = p.split(':');
-      if (f.length === 6 && catOf(f[0])) out.push({ code: f[0], x: +f[1], y: +f[2], w: +f[3], h: +f[4], style: +f[5] });
+      if (f.length === 7 && catOf(f[0])) out.push({ code: f[0], x: +f[1], y: +f[2], w: +f[3], h: +f[4], style: +f[5], outline: +f[6] });
     });
     return out;
   }
@@ -698,9 +698,9 @@ function pageMain(cur, C, S, plat, LO) {
   var SCALE = 2;   // zoom de l'apercu : 1 pixel de montre = 2 pixels a l'ecran
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
-    { code: 'HDATE', x: 2, y: 2, w: 140, h: 26, style: 0 },
-    { code: 'CLOCK', x: 2, y: 28, w: 140, h: 65, style: 0 },
-    { code: 'BATTERY', x: 2, y: 93, w: 140, h: 20, style: 0 }
+    { code: 'HDATE', x: 2, y: 2, w: 140, h: 26, style: 0, outline: 0 },
+    { code: 'CLOCK', x: 2, y: 28, w: 140, h: 65, style: 0, outline: 0 },
+    { code: 'BATTERY', x: 2, y: 93, w: 140, h: 20, style: 0, outline: 0 }
   ];
   var sel = items.length ? 0 : -1;   // element selectionne (index dans items, -1 = aucun)
   function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
@@ -741,6 +741,8 @@ function pageMain(cur, C, S, plat, LO) {
     box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
       '<div style="font-size:13px;margin-bottom:6px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
       row('x', 'X') + row('y', 'Y') + row('w', 'W') + row('h', 'H') +
+      (catOf(it.code).outline ? '<div style="margin:6px 0"><label style="font-size:13px"><input type="checkbox" data-k="outline"' +
+        (it.outline ? ' checked' : '') + '> Contour (utile si le fond est clair)</label></div>' : '') +
       '<div style="margin-top:6px"><button type="button" data-act="ctrh" style="padding:4px 8px">Centrer H</button> ' +
       '<button type="button" data-act="ctrv" style="padding:4px 8px">Centrer V</button> ' +
       '<button type="button" data-act="full" style="padding:4px 8px">Pleine largeur</button></div></div>';
@@ -788,8 +790,11 @@ function pageMain(cur, C, S, plat, LO) {
       });
     });
     $('slotpanel').addEventListener('change', function (e) {
-      var k = e.target.getAttribute('data-k'), n = Math.round(Number(e.target.value));
-      if (k && sel >= 0 && !isNaN(n)) editSlot(function (it) { it[k] = n; });
+      var k = e.target.getAttribute('data-k');
+      if (!k || sel < 0) return;
+      if (e.target.type === 'checkbox') { editSlot(function (it) { it[k] = e.target.checked ? 1 : 0; }); return; }
+      var n = Math.round(Number(e.target.value));
+      if (!isNaN(n)) editSlot(function (it) { it[k] = n; });
     });
     $('slotlayers').addEventListener('click', function (e) {
       var t = e.target;
@@ -806,7 +811,7 @@ function pageMain(cur, C, S, plat, LO) {
       if (e.target.id !== 'slotadd' || !e.target.value) return;
       var c = catOf(e.target.value), bottom = 2;
       items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
-      items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0 });
+      items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0, outline: 0 });
       sel = items.length - 1;
       renderAll();
     });
@@ -858,7 +863,7 @@ function pageMain(cur, C, S, plat, LO) {
   $('ok').onclick = function () {
     if (anyBad()) { $('slotwarn').textContent = 'Corrigez les elements signales avant d\'enregistrer.'; return; }
     var slotsStr = items.map(function (it) {
-      return [it.code, it.x, it.y, it.w, it.h, it.style || 0].join(':');
+      return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');
     }).join(',');
     var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });

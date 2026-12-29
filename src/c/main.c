@@ -2093,15 +2093,15 @@ typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY,
   SLOT_STEPS, SLOT_SLEEP, SLOT_CALORIES, SLOT_DISTANCE, SLOT_ACTIVE_MIN, SLOT_HEARTRATE,
   SLOT_MOON, SLOT_BLUETOOTH, SLOT_HORAIRES, SLOT_FORECAST7 } SlotItem;
 // w/h = 0 : taille par defaut (largeur jusqu'au bord droit, hauteur = slot_natural_h).
-typedef struct { SlotItem item; int x; int y; int w; int h; int style; } SlotCfg;
+typedef struct { SlotItem item; int x; int y; int w; int h; int style; int outline; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
 #define MAX_SLOTS 10
 static SlotCfg s_slots[MAX_SLOTS] = {
-  { SLOT_HDATE,     2,   2, 0, 0, 0 },
-  { SLOT_CLOCK,     2,  30, 0, 0, 0 },
-  { SLOT_FORECAST7, 2,  98, 0, 0, 0 },
-  { SLOT_BATTERY,   2, 145, 0, 0, 0 },
+  { SLOT_HDATE,     2,   2, 0, 0, 0, 0 },
+  { SLOT_CLOCK,     2,  30, 0, 0, 0, 0 },
+  { SLOT_FORECAST7, 2,  98, 0, 0, 0, 0 },
+  { SLOT_BATTERY,   2, 145, 0, 0, 0, 0 },
 };
 static int s_nslots = 4;
 
@@ -2170,15 +2170,15 @@ static void parse_slots(const char *str) {
   while (p && *p && n < MAX_SLOTS) {
     char *comma = strchr(p, ',');
     if (comma) *comma = 0;
-    char *f[6] = { 0, 0, 0, 0, 0, 0 };
+    char *f[7] = { 0, 0, 0, 0, 0, 0, 0 };
     int nf = 0;
     char *q = p;
-    while (q && nf < 6) {
+    while (q && nf < 7) {
       f[nf++] = q;
       char *c = strchr(q, ':');
       if (c) { *c = 0; q = c + 1; } else q = NULL;
     }
-    if (nf == 6) {
+    if (nf == 7) {
       SlotItem it = slot_item_from_code(f[0]);
       if (it != SLOT_NONE) {
         s_slots[n].item = it;
@@ -2187,6 +2187,7 @@ static void parse_slots(const char *str) {
         s_slots[n].w = atoi(f[3]);
         s_slots[n].h = atoi(f[4]);
         s_slots[n].style = atoi(f[5]);
+        s_slots[n].outline = atoi(f[6]);
         n++;
       }
     }
@@ -2202,7 +2203,7 @@ static void parse_slots(const char *str) {
 // l'ancien ecran plein (sec_fete, draw_molad, draw_rosh_chodesh, sec_meteo) qui dessinent toujours
 // depuis le bord gauche : pour ces 4 elements, x est pour l'instant ignore (comme si x = 0). A adapter
 // si on veut vraiment les decaler horizontalement.
-static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y, int h, int W) {
+static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y, int h, int W, int outline) {
   switch (item) {
     case SLOT_HORAIRES:
       if (style == 0) {   // liste verticale : une ligne par horaire restant de la journee
@@ -2265,8 +2266,11 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y
     case SLOT_HDATE: {
       static char b[48];
       heb_date_string(s_g.hd, s_he, b, sizeof b);
-      text_l(ctx, b, s_g.fn, s_g.hef, GRect(x + 2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
-             GTextAlignmentCenter, C_TEXT);
+      GRect hr = GRect(x + 2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4);
+      // Contour : meme texte en police plus grande, couleur du contour, pose dessous. Seulement si la
+      // police choisie est la petite (14) ; avec la grande (16) il n'y a rien de plus grand a poser.
+      if (outline && s_g.hef != s_font_he16) text_l(ctx, b, s_g.fn, s_font_he16, hr, GTextAlignmentCenter, C_BG);
+      text_l(ctx, b, s_g.fn, s_g.hef, hr, GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_GDATE: {
@@ -2278,7 +2282,10 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y
     case SLOT_CLOCK: {
       static char b[8];
       fmt_clock(b, sizeof b, lt.tm_hour, lt.tm_min);
-      text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, GRect(x, y + (h - 42) / 2, W, 48), GTextAlignmentCenter, C_TEXT);
+      GRect cr = GRect(x, y + (h - 42) / 2, W, 48);
+      // Contour : chiffres en police plus grande, couleur du contour, poses dessous ; le texte normal par-dessus.
+      if (outline) text(ctx, b, FONT_KEY_LECO_42_NUMBERS, cr, GTextAlignmentCenter, C_BG);
+      text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, cr, GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_BATTERY:
@@ -2385,7 +2392,7 @@ static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *
     int h = s_slots[i].h > 0 ? DY(s_slots[i].h) : DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
     int w = s_slots[i].w > 0 ? DX(s_slots[i].w) : s_g.W - x;
     if (x >= s_g.W || y + h > s_g.H || x + w > s_g.W) continue;   // filet de securite : la montre ignore ce qui ne rentre pas
-    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h, w);
+    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h, w, s_slots[i].outline);
   }
 }
 
