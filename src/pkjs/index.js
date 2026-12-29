@@ -695,7 +695,7 @@ function pageMain(cur, C, S, plat, LO) {
   var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
   var W_REF = 144;
   var screenH = PLATFORM_H[plat] || 168;
-  var SCALE = 2;   // zoom de l'apercu : 1 pixel de montre = 2 pixels a l'ecran
+  var SCALE = window.innerWidth >= 700 ? 2 : 1.5;   // zoom de l'apercu : 2 sur ordinateur, 1,5 sur telephone
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
     // Positions reprises du layout "data" (dv_hdate en y 1, zone heure y 43..98, batterie en x 110 y 73).
@@ -742,9 +742,9 @@ function pageMain(cur, C, S, plat, LO) {
         '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="display:block;width:100%;font-size:15px;padding:5px;box-sizing:border-box;margin-top:2px"></label>';
     }
     function arrow(k, d, s) {
-      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="' + BTN + 'width:44px;height:44px;font-size:18px;padding:0">' + s + '</button>';
+      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="' + BTN + 'width:38px;height:38px;font-size:16px;padding:0">' + s + '</button>';
     }
-    var cross = '<div style="display:grid;grid-template-columns:44px 44px 44px;gap:4px;justify-content:center">' +
+    var cross = '<div style="display:grid;grid-template-columns:38px 38px 38px;gap:4px;justify-content:center">' +
       '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
       arrow('x', -1, '&#9664;') + '<span style="font-size:11px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
       '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
@@ -757,7 +757,7 @@ function pageMain(cur, C, S, plat, LO) {
       '<div style="font-size:12px;margin-bottom:6px">Pas : ' + steps + '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">' +
         '<div>' + cross + '</div>' +
-        '<div style="flex:1 1 120px;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+        '<div style="flex:1 1 110px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">' +
           field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') + '</div>' +
       '</div>' +
       (catOf(it.code).outline ? '<div style="margin:8px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;padding:4px">' +
@@ -841,9 +841,9 @@ function pageMain(cur, C, S, plat, LO) {
   h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
-       '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin:8px 0">' +
-       '<canvas id="slotcv" style="display:block;border:1px solid #445;max-width:100%;touch-action:manipulation;flex:0 0 auto"></canvas>' +
-       '<div id="slotpanel" style="flex:1 1 250px;min-width:0;max-width:420px"></div></div>' +
+       '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
+       '<canvas id="slotcv" style="display:block;border:1px solid #445;touch-action:manipulation;flex:0 0 auto"></canvas>' +
+       '<div id="slotpanel" style="flex:1 1 0;min-width:140px;max-width:420px"></div></div>' +
        '<div id="slotlayers" style="margin:8px 0"></div>' +
        '<div id="slotwarn" style="color:#ff8080;font-size:13px"></div>' +
        '</div>';
