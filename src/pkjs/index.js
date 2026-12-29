@@ -2,13 +2,10 @@
 // Tous les calculs se font sur la montre, sans connexion. Une fois la position
 // enregistree, la montre n'a plus besoin du telephone.
 
-// OPTIONS DE LA VERSION APLITE : a garder identiques aux OPT_* en haut de lite_main.c.
-// Un reglage dont l'option est a false est cache dans la page de reglages (il ne servirait a rien).
 var LITE_OPTS = { grands: true, bougies: true, anglais: false, meteo: true, lignes: true };
 
 var NO_ZONE = -1000;
 var CITIES = [
-  // [anglais, hebreu, latitude, longitude, fuseau horaire (IANA), decalage standard en minutes (sans heure d'ete)]
   ['Netanya', 'נתניה', 32.324, 34.856, 'Asia/Jerusalem', 120],
   ['Jerusalem', 'ירושלים', 31.778, 35.235, 'Asia/Jerusalem', 120],
   ['Tel Aviv', 'תל אביב', 32.085, 34.782, 'Asia/Jerusalem', 120],
@@ -43,8 +40,6 @@ var CITIES = [
   ['Casablanca', 'קזבלנקה', 33.573, -7.590, 'Africa/Casablanca', 60]
 ];
 
-// File d'attente : un seul message a la fois (le telephone en refuse un second tant que le premier n'est pas
-// acquitte), avec 3 essais en cas d'echec. Sans cela, la meteo envoyee juste apres un autre message etait perdue.
 var Q = [], busy = false;
 function pump() {
   if (busy || !Q.length) return;
@@ -66,13 +61,10 @@ function sendToWatch(dict, done) {
   pump();
 }
 
-// ---- Meteo : le telephone interroge Open-Meteo et envoie temperature + icone a la montre.
 function wxPos() {
   var la = parseFloat(localStorage.getItem('wlat')), lo = parseFloat(localStorage.getItem('wlon'));
   return (isNaN(la) || isNaN(lo)) ? [CITIES[0][2], CITIES[0][3]] : [la, lo];
 }
-// La montre ne demande jamais rien au telephone : c'est lui qui envoie. Pour ne pas la solliciter trop souvent
-// (une montre Pebble relance le cadran a chaque retour dessus), la meteo et le GPS sont limites dans le temps.
 function recent(key, minutes) {
   try { return Date.now() - parseInt(localStorage.getItem(key), 10) < minutes * 60000; } catch (err) { return false; }
 }
@@ -80,7 +72,7 @@ function stamp(key) { try { localStorage.setItem(key, String(Date.now())); } cat
 function wxNow() { requestWeather(true); }
 function fetchWeather(force) {
   try { if (!LITE_OPTS.meteo && Pebble.getActiveWatchInfo().platform === 'aplite') return; } catch (err) {}
-  if (force !== true && recent('wxt', 60)) return;      // au plus une mise a jour par heure
+  if (force !== true && recent('wxt', 60)) return;
   var p = wxPos();
   var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p[0] + '&longitude=' + p[1] +
             '&current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7';
@@ -90,14 +82,12 @@ function fetchWeather(force) {
     try {
       var j = JSON.parse(x.responseText), c = j.current_weather, d = j.daily;
       var wx = { TEMP: Math.round(c.temperature), WCODE: c.weathercode, WDAY: c.is_day ? 1 : 0 };
-      if (d && d.weathercode && d.weathercode.length >= 7) {   // previsions 7 jours : code, max + 50, min + 50
+      if (d && d.weathercode && d.weathercode.length >= 7) {
         wx.FC = [];
         for (var i = 0; i < 7; i++) wx.FC.push(d.weathercode[i] | 0, Math.round(d.temperature_2m_max[i]) + 50, Math.round(d.temperature_2m_min[i]) + 50);
       }
       var srcLabel = (localStorage.getItem('mode') !== 'gps' && weatherPluginSource()) ? 'Open-Meteo (ville manuelle)' : 'Open-Meteo';
       try { localStorage.setItem('wx_src', srcLabel); } catch (err) {}
-      console.log('[WX] Source:', srcLabel);
-
       try { localStorage.setItem('wxv', JSON.stringify([wx, Date.now()])); } catch (err) {}
       sendToWatch(wx);
     } catch (e) {}
@@ -106,14 +96,6 @@ function fetchWeather(force) {
   x.onerror = function () {};
   x.send();
 }
-
-// Meteo hybride :
-// - detecte les plugins qui exposent une source weather/location via Pebble.enumeratePlugins();
-// - utilise Pebble.subscribeToSource() en mode GPS pour recevoir temperature, condition, jour/nuit et previsions;
-// - normalise les temperatures en degres Celsius et construit FC sur 21 octets (code, max + 50, min + 50);
-// - utilise le format existant TEMP, WCODE, WDAY et FC, puis passe les donnees par sendToWatch();
-// - repli automatiquement sur fetchWeather()/Open-Meteo si l'API/plugin est absent, si aucun plugin est actif,
-//   si aucune reponse n'arrive sous 5 secondes, ou si une ville GPS/manuelle/choisie remplace la position du telephone.
 function weatherPluginSource() {
   if (typeof Pebble.subscribeToSource !== 'function' || typeof Pebble.enumeratePlugins !== 'function') return null;
   try {
@@ -133,13 +115,11 @@ function weatherPluginSource() {
         });
         if (!servesLocation) continue;
         return { properties: source.properties || {}, name: plugin.name || plugin.title || plugin.id || 'Pebble' };
-        
       }
     }
   } catch (err) {}
   return null;
 }
-
 function wxShape(value, shape) {
   if (!value || typeof value !== 'object') return value;
   if (shape && value[shape] !== undefined) value = value[shape];
@@ -156,7 +136,6 @@ function wxShape(value, shape) {
   }
   return value;
 }
-
 function wxNumber(value) {
   value = wxShape(value);
   if (Array.isArray(value)) value = value[0];
@@ -164,7 +143,6 @@ function wxNumber(value) {
   var n = typeof value === 'number' ? value : parseFloat(value);
   return isFinite(n) ? n : null;
 }
-
 function wxCelsius(value) {
   var raw = value, unit = '';
   if (raw && typeof raw === 'object') {
@@ -177,7 +155,6 @@ function wxCelsius(value) {
   else if (unit === 'k' || unit.indexOf('kelvin') !== -1) n -= 273.15;
   return Math.round(n);
 }
-
 function wxCondition(value, day) {
   value = wxShape(value);
   if (value && typeof value === 'object' && value.value !== undefined) value = value.value;
@@ -201,7 +178,6 @@ function wxCondition(value, day) {
   if (/cloud|overcast/.test(text)) return /partly|mostly/.test(text) ? 2 : 3;
   return day ? 3 : 1;
 }
-
 function wxSeries(properties, name, shape) {
   var value = properties[name];
   if (!value) return null;
@@ -210,14 +186,12 @@ function wxSeries(properties, name, shape) {
   if (value.values) return value.values;
   return null;
 }
-
 function wxSeriesUnit(properties, name, shape) {
   var value = properties[name];
   if (!value) return '';
   if (value.series) value = value.series;
   return value[shape] && value[shape].unit ? value[shape].unit : '';
 }
-
 function wxForecast(properties) {
   var daily = properties.daily || properties.forecast;
   if (daily && daily.series) daily = daily.series;
@@ -258,7 +232,6 @@ function wxForecast(properties) {
   }
   return result;
 }
-
 function wxFromPlugin(data) {
   var envelope = data && (data.envelope || data.data || data);
   var instances = envelope && envelope.instances;
@@ -288,7 +261,6 @@ function wxFromPlugin(data) {
   if (forecast) weather.FC = forecast;
   return weather;
 }
-
 function wxTimestamp(value) {
   value = wxShape(value);
   if (value && typeof value === 'object' && value.value !== undefined) value = value.value;
@@ -300,13 +272,11 @@ function wxTimestamp(value) {
   if (!isFinite(n)) return null;
   return n < 100000000000 ? n * 1000 : n;
 }
-
 function requestWeather(force) {
   try { if (!LITE_OPTS.meteo && Pebble.getActiveWatchInfo().platform === 'aplite') return; } catch (err) {}
   if (force !== true && recent('wxt', 60)) return;
   var source = weatherPluginSource();
   if (!source) { fetchWeather(force); return; }
-  // Les sources météo du téléphone suivent sa position GPS, pas la ville choisie dans les réglages.
   if (localStorage.getItem('mode') !== 'gps') { fetchWeather(force); return; }
   var properties = ['temperature', 'condition', 'isDay', 'forecast', 'daily'];
   Object.keys(source.properties).forEach(function (name) {
@@ -333,8 +303,7 @@ function requestWeather(force) {
     unsubscribe();
     stamp('wxt');
     var pLabel = 'Plugin Pebble (' + source.name + ')';
-try { localStorage.setItem('wx_src', pLabel); } catch (err) {}
-console.log('[WX] Source:', pLabel);
+    try { localStorage.setItem('wx_src', pLabel); } catch (err) {}
     try { localStorage.setItem('wxv', JSON.stringify([weather, Date.now()])); } catch (err) {}
     sendToWatch(weather);
   }
@@ -349,9 +318,8 @@ console.log('[WX] Source:', pLabel);
     if (settled) unsubscribe();
   } catch (err) { fallback(); }
 }
-
 function pushGps(force) {
-  if (force !== true && recent('gpst', 60)) return;     // position : au plus une fois par heure
+  if (force !== true && recent('gpst', 60)) return;
   stamp('gpst');
   navigator.geolocation.getCurrentPosition(function (pos) {
     localStorage.setItem('wlat', pos.coords.latitude);
@@ -364,17 +332,14 @@ function pushGps(force) {
   }, function () {}, { timeout: 30000, maximumAge: 3600000 });
 }
 
-// Type de montre envoye par l'application au demarrage (1 = Aplite) : memorise pour la page de reglages.
 Pebble.addEventListener('appmessage', function (e) {
   if (e && e.payload && 'PLAT' in e.payload) localStorage.setItem('plat', String(e.payload.PLAT));
 });
 
 Pebble.addEventListener('ready', function () {
-  // Decalage horaire du telephone (utile a l'Aplite / emulateur) : envoye seulement s'il a change.
   var tz = String(-new Date().getTimezoneOffset());
   if (localStorage.getItem('tzsent') !== tz) { localStorage.setItem('tzsent', tz); sendToWatch({ TZOFF: parseInt(tz, 10) }); }
   if (localStorage.getItem('mode') === 'gps') pushGps();
-  // Derniere meteo connue (moins de 3 h) renvoyee sans reseau : la montre la retrouve meme apres une reinstallation.
   try {
     var cw = JSON.parse(localStorage.getItem('wxv'));
     if (cw && Date.now() - cw[1] < 3 * 3600000 && (LITE_OPTS.meteo || Pebble.getActiveWatchInfo().platform !== 'aplite')) sendToWatch(cw[0]);
@@ -383,7 +348,6 @@ Pebble.addEventListener('ready', function () {
   setInterval(function () { requestWeather(); }, 60 * 60 * 1000);
 });
 
-// ---- Page de reglages : anglais ou hebreu selon la langue du telephone.
 var STR = {
   en: {
     dir: 'ltr', loc: 'Location', tz: 'Time zone', tzdef: 'Default', o_city: 'City from the list', o_gps: 'Phone GPS (updated at launch)',
@@ -461,9 +425,8 @@ var STR = {
   }
 };
 
-// Execute dans la page de reglages (navigateur du telephone) : construit le formulaire.
 function pageMain(cur, C, S, plat, LO) {
-  var lite = plat === 'aplite';   // Aplite : version allegee, certains reglages n'existent pas
+  var lite = plat === 'aplite';
   var lg = String(navigator.language || 'en').toLowerCase();
   var T = (lg.indexOf('he') === 0 || lg.indexOf('iw') === 0) ? S.he : S.en;
   document.documentElement.dir = T.dir;
@@ -508,23 +471,21 @@ function pageMain(cur, C, S, plat, LO) {
   ];
   var BW = plat === 'diorite' || plat === 'flint' || lite;
   var PALH = ['#000055', '#005500', '#550055', '#550000', '#0055AA', '#0000AA', '#005555', '#5500AA', '#AA0000', '#555500', '#555555', '#000000'];
-  // Fonds colores (reglage "pat") : 0 = motif de la photo, 1 = automatique, 2 = couleurs choisies (ancien tirage).
-  // Index = ligne*4 + colonne ; valeur = numero de couleur dans PALH (1 a 12), 0 = pas de motif pour cette case.
   var IMG = [0, 0, 0, 0,  3, 2, 3, 0,  2, 6, 2, 0,  5, 4, 5, 0,  2, 1, 0, 0,  1, 3, 0, 0,  4, 2, 6, 4,  9, 5, 9, 0,  4, 0, 0, 0,  1, 2, 3, 0];
-  function nearSame(a, b) {   // deux couleurs qui semblent identiques (une seule marche d'ecart sur un canal)
+  function nearSame(a, b) {
     var x = PALH[a - 1], y = PALH[b - 1], s = 0;
     for (var i = 1; i <= 5; i += 2) { var d = (parseInt(x.substr(i, 2), 16) - parseInt(y.substr(i, 2), 16)) / 85; s += d * d; }
     return s <= 1;
   }
-  function touches(a, b) {   // partage un bord (pas seulement un coin)
+  function touches(a, b) {
     var hx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
     var vy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     return (vy > 0 && (a.x + a.w === b.x || b.x + b.w === a.x)) || (hx > 0 && (a.y + a.h === b.y || b.y + b.h === a.y));
   }
-  function imageTones(list, CC) {   // motif de la photo, sauf case choisie par l'utilisateur
+  function imageTones(list, CC) {
     list.forEach(function (c) { var k = IMG[c.r * 4 + c.c]; if (k && !CC[c.r * 4 + c.c]) c.d = k; });
   }
-  function autoTones(list, CC) {   // aucune case voisine n'a la meme couleur ni une couleur quasi identique
+  function autoTones(list, CC) {
     var ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     list.forEach(function (c) { c.k = CC[c.r * 4 + c.c] || 0; });
     list.forEach(function (c) {
@@ -561,15 +522,14 @@ function pageMain(cur, C, S, plat, LO) {
       if (simple) {
         var fr = rht[4] + rht[5] + rht[8];
         rht[4] = rht[5] = rht[8] = 0;
-        var tot = rht[6] + rht[7] + fr;   // 4 cases un peu plus basses, 3 cases un peu plus hautes
+        var tot = rht[6] + rht[7] + fr;
         rht[6] = Math.floor(tot / 2);
         rht[7] = tot - rht[6];
       }
       if (round) { rht[0] += 2; rht[1] -= 2; }
       var ry = [0];
       for (var i = 0; i < 10; i++) ry.push(ry[i] + Math.floor(rht[i] * 168 / 168));
-      var lb = T.cc_lab, out = [], n = 0, TONE = [1, 3, 4, 2];
-      TONE = [1, 2, 3, 4];
+      var lb = T.cc_lab, out = [], n = 0, TONE = [1, 2, 3, 4];
       function add(r, c, x, w, forced) {
         var y = ry[r], h = ry[r + 1];
         if (r === 1 && round) { y = ry[0]; h = ry[1]; } else if (r === 0 && round) { y = ry[1]; h = ry[2]; }
@@ -577,9 +537,8 @@ function pageMain(cur, C, S, plat, LO) {
         if (forced) d = forced;
         out.push({ r: r, c: c, x: x, y: y, h: h - y, w: w, d: BW ? 0 : d, t: (lb[r] || [])[c] || '' });
       }
-      if (round) { /* chalk : la 2e ligne (jour) est resserree au centre */
-        add(1, 0, 26, 28); add(1, 1, 54, 38); add(1, 2, 92, 26);
-      } else { add(1, 0, 0, 48); add(1, 1, 48, 48); add(1, 2, 96, 48); }
+      if (round) { add(1, 0, 26, 28); add(1, 1, 54, 38); add(1, 2, 92, 26); }
+      else { add(1, 0, 0, 48); add(1, 1, 48, 48); add(1, 2, 96, 48); }
       add(2, 0, 0, 34); add(2, 1, 34, 76); add(2, 2, 110, 34);
       add(3, 0, 0, 34); add(3, 1, 34, 76); add(3, 2, 110, 34);
       if (!simple) { add(4, 0, 90, 54, 2); add(4, 1, 0, 90, 2); add(5, 0, 90, 54, 5); add(5, 1, 0, 90, 5); }
@@ -621,7 +580,7 @@ function pageMain(cur, C, S, plat, LO) {
           var hx = BW ? (k ? '#ffffff' : '#000000') : PALH[k], nm = BW ? (k ? T.cc_w : T.cc_b) : T.cc_pal[k];
           p += '<div data-v="' + (k + 1) + '" title="' + nm + '" style="width:44px;height:44px;border-radius:8px;background:' + hx + ';border:2px solid #7f93c9;cursor:pointer"></div>';
         }
-        p += '</div><div style="text-align:center;font-size:13px;color:#9fb4e8">' + (sel !== null ? '' : '') + '</div>';
+        p += '</div>';
       }
       p += '<button type="button" id="ccr" style="margin-top:8px;background:#1b2a55;color:#fff;font-size:14px;padding:9px">' + T.cc_rst + '</button>';
       $('ccp').innerHTML = p;
@@ -652,7 +611,7 @@ function pageMain(cur, C, S, plat, LO) {
   if (!LO.anglais) NOLITE.push('lang');
   SEL.forEach(function (s) {
     if (typeof s !== 'string' && (lite ? NOLITE : LITEONLY).indexOf(s[0]) >= 0) return;
-    if (typeof s !== 'string' && s[0] === 'pat' && BW) return;   // noir et blanc : systeme d'origine, sans motif
+    if (typeof s !== 'string' && s[0] === 'pat' && BW) return;
     if (s === 'LATLON') {
       h += '<div id="w_latlon"><label>' + T.latlon + '</label><input id="lat" dir="ltr" placeholder="31.778" inputmode="decimal">' +
            '<input id="lon" dir="ltr" placeholder="35.235" inputmode="decimal" style="margin-top:6px"></div>';
@@ -670,80 +629,266 @@ function pageMain(cur, C, S, plat, LO) {
       h += '<div id="w_' + s[0] + '">' + (s[0] === 'pat' ? '<div id="patbox" style="display:none">' + sel1 + '</div>' : sel1) + '</div>';
     }
   });
-  // Prototype : disposition personnalisable (empilement libre, sans grille figee).
-  // Catalogue limite a 3 elements pour cette premiere validation de bout en bout.
-  // Hauteur propre a chaque element (doit rester synchronisee avec slot_natural_h cote montre,
-  // src/c/main.c). Plus de "taille" a choisir : la hauteur suit le contenu, seul l'ordre (donc le Y)
-  // se choisit ici. x = 2 (petite marge) pour tous : le decoupage en colonnes viendra plus tard.
+
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', h: 26 },
-    { code: 'CLOCK', label: 'Horloge', h: 65 },
-    { code: 'BATTERY', label: 'Batterie', h: 20 }
+    { code: 'HDATE',     label: 'Date hebraique', h: 24, w: 144, x: 0,  y: 0   },
+    { code: 'CLOCK',     label: 'Horloge',        h: 48, w: 144, x: 0,  y: 24  },
+    { code: 'SUN',       label: 'Lever/Coucher',  h: 24, w: 52,  x: 0,  y: 74  },
+    { code: 'MID',       label: 'Pas/Sommeil',    h: 28, w: 44,  x: 52, y: 74  },
+    { code: 'FETE',      label: 'Prochaine fete', h: 26, w: 48,  x: 96, y: 74  },
+    { code: 'BATTERY',   label: 'Batterie',       h: 14, w: 20,  x: 0,  y: 100 },
+    { code: 'FORECAST7', label: 'Previsions 7j',  h: 52, w: 144, x: 0,  y: 116 },
+    { code: 'GDATE',     label: 'Date greg.',     h: 48, w: 36,  x: 0,  y: 0   },
+    { code: 'CITY',      label: 'Ville',          h: 20, w: 34,  x: 0,  y: 0   },
+    { code: 'TEMP',      label: 'Temperature',    h: 15, w: 25,  x: 0,  y: 0   },
+    { code: 'PARACHA',   label: 'Paracha',        h: 20, w: 42,  x: 0,  y: 0   },
+    { code: 'HORAIRES',  label: '7 horaires',     h: 30, w: 140, x: 0,  y: 0   }
   ];
-  function natH(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.h : 20; }
-  function parseSlotsStr(str) {
+  var DEFAULT_SLOTS = [
+    { code: 'HDATE',     x: 0,  y: 0   },
+    { code: 'CLOCK',     x: 0,  y: 24  },
+    { code: 'SUN',       x: 0,  y: 74  },
+    { code: 'MID',       x: 52, y: 74  },
+    { code: 'FETE',      x: 96, y: 74  },
+    { code: 'BATTERY',   x: 0,  y: 100 },
+    { code: 'FORECAST7', x: 0,  y: 116 }
+  ];
+  function catOf(code) { for (var i = 0; i < SLOTS_CAT.length; i++) if (SLOTS_CAT[i].code === code) return SLOTS_CAT[i]; return null; }
+  function slotRect(s) { var c = catOf(s.code); return { x: s.x, y: s.y, w: c ? c.w : 40, h: c ? c.h : 20 }; }
+  function rectsOverlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+  function slotConflicts(idx) {
+    var s = slotsList[idx], r = slotRect(s), reasons = [];
+    if (r.x + r.w > 144 || r.y + r.h > 168) reasons.push('d\u00e9passe');
+    for (var i = 0; i < slotsList.length; i++) if (i !== idx && rectsOverlap(r, slotRect(slotsList[i]))) reasons.push(slotsList[i].code);
+    return reasons;
+  }
+  var PREV = {
+    hdate: '\u05d9\u05f4\u05d3 \u05d8\u05d1\u05ea \u05ea\u05e9\u05e4\u05f4\u05d5',
+    clock: '14:32', battery: 72,
+    sunrise: '06:41', sunset: '16:45', steps: '1234', sleep: '8:00',
+    fete: '\u05e9\u05d1\u05d5\u05e2\u05d5\u05ea', gdate: 'TUE<br>29<br>DEC',
+    forecast: [
+      { d: '\u05d0', c: 0, hi: 18, lo: 9 }, { d: '\u05d1', c: 2, hi: 17, lo: 8 }, { d: '\u05d2', c: 61, hi: 15, lo: 7 },
+      { d: '\u05d3', c: 3, hi: 16, lo: 8 }, { d: '\u05d4', c: 0, hi: 19, lo: 10 }, { d: '\u05d5', c: 1, hi: 20, lo: 11 },
+      { d: '\u05d4\u05d9\u05d5\u05dd', c: 2, hi: 21, lo: 12 }
+    ]
+  };
+  function wxIcon(c) {
+    if (c <= 1) return '\u2600'; if (c === 2) return '\u26c5'; if (c === 3) return '\u2601';
+    if (c === 45 || c === 48) return '\ud83c\udf2b'; if (c >= 95) return '\u26c8';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return '\u2744';
+    return c >= 51 ? '\ud83c\udf27' : '\u2601';
+  }
+  function drawSlotPreview(cont, code, w, h) {
+    cont.style.background = '#00205a';
+    cont.style.color = '#fff';
+    cont.style.overflow = 'hidden';
+    cont.style.display = 'flex';
+    cont.style.flexDirection = 'column';
+    cont.style.alignItems = 'center';
+    cont.style.justifyContent = 'center';
+    cont.style.fontFamily = '-apple-system,Roboto,sans-serif';
+    if (code === 'HDATE') {
+      cont.style.fontSize = Math.max(8, Math.round(h * 0.42)) + 'px';
+      cont.style.whiteSpace = 'nowrap';
+      cont.textContent = PREV.hdate;
+    } else if (code === 'CLOCK') {
+      cont.style.fontSize = Math.max(18, Math.round(h * 0.62)) + 'px';
+      cont.style.fontWeight = '700'; cont.style.letterSpacing = '1px';
+      cont.textContent = PREV.clock;
+    } else if (code === 'BATTERY') {
+      var bodyW = Math.max(10, Math.round(w * 0.9)), bodyH = Math.max(6, Math.round(h * 0.55));
+      var wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;align-items:center;gap:2px';
+      var body = document.createElement('div'); body.style.cssText = 'position:relative;width:' + bodyW + 'px;height:' + bodyH + 'px;border:1px solid #fff;box-sizing:border-box';
+      var fillW = Math.max(1, Math.round((bodyW - 2) * PREV.battery / 100));
+      var fill = document.createElement('div'); fill.style.cssText = 'position:absolute;left:1px;top:1px;bottom:1px;width:' + fillW + 'px;background:#00c853';
+      body.appendChild(fill);
+      var tip = document.createElement('div'); tip.style.cssText = 'width:2px;height:' + Math.max(3, Math.round(bodyH * 0.5)) + 'px;background:#fff';
+      wrap.appendChild(body); wrap.appendChild(tip); cont.appendChild(wrap);
+    } else if (code === 'FORECAST7') {
+      var row = document.createElement('div'); row.style.cssText = 'display:flex;width:100%;height:100%;align-items:stretch';
+      PREV.forecast.forEach(function (f) {
+        var col = document.createElement('div');
+        col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+          'font-size:' + Math.max(6, Math.round(h * 0.11)) + 'px;line-height:1.1';
+        col.innerHTML = '<div style="color:#9fb4e8">' + f.d + '</div>' +
+          '<div style="font-size:' + Math.max(9, Math.round(h * 0.16)) + 'px">' + wxIcon(f.c) + '</div>' +
+          '<div>' + f.hi + '\u00b0</div><div style="opacity:0.7">' + f.lo + '\u00b0</div>';
+        row.appendChild(col);
+      });
+      cont.appendChild(row);
+    } else if (code === 'SUN') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.3)) + 'px';
+      cont.style.lineHeight = '1.15';
+      cont.innerHTML = '<div>\u2191 ' + PREV.sunrise + '</div><div>\u2193 ' + PREV.sunset + '</div>';
+    } else if (code === 'MID') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.28)) + 'px';
+      cont.style.lineHeight = '1.15';
+      cont.innerHTML = '<div>\ud83d\udc5f ' + PREV.steps + '</div><div>\ud83d\udca4 ' + PREV.sleep + '</div>';
+    } else if (code === 'FETE') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.36)) + 'px';
+      cont.textContent = PREV.fete;
+    } else if (code === 'GDATE') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.24)) + 'px';
+      cont.style.lineHeight = '1.1';
+      cont.innerHTML = PREV.gdate;
+    } else if (code === 'CITY') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.4)) + 'px';
+      cont.textContent = '\u05e0\u05ea\u05e0\u05d9\u05d4';
+    } else if (code === 'TEMP') {
+      cont.style.fontSize = Math.max(8, Math.round(h * 0.6)) + 'px';
+      cont.style.fontWeight = '700';
+      cont.textContent = '18\u00b0';
+    } else if (code === 'PARACHA') {
+      cont.style.fontSize = Math.max(7, Math.round(h * 0.4)) + 'px';
+      cont.textContent = '\u05ea\u05d5\u05dc\u05d3\u05d5\u05ea';
+    } else if (code === 'HORAIRES') {
+      cont.style.fontSize = Math.max(6, Math.round(h * 0.28)) + 'px';
+      cont.textContent = '19 20 21 22 23 0 1';
+    }
+  }
+  function parseSlots(str) {
     var out = [];
     (str || '').split(',').forEach(function (p) {
       var parts = p.split(':');
-      if (parts[0] && natH(parts[0])) out.push({ code: parts[0] });
+      if (!parts[0] || !catOf(parts[0])) return;
+      var cat = catOf(parts[0]);
+      var x = parseInt(parts[1], 10); if (isNaN(x)) x = cat.x;
+      var y = parseInt(parts[2], 10); if (isNaN(y)) y = cat.y;
+      var st = parseInt(parts[3], 10); if (isNaN(st)) st = 0;
+      if (x + cat.w > 144) x = 144 - cat.w;
+      if (x < 0) x = 0;
+      if (y + cat.h > 168) y = 168 - cat.h;
+      if (y < 0) y = 0;
+      out.push({ code: parts[0], x: x, y: y, style: st });
     });
     return out;
   }
-  var slotsOrder = parseSlotsStr(cur.slots);
-  if (!slotsOrder.length) slotsOrder = [{ code: 'HDATE' }, { code: 'CLOCK' }, { code: 'BATTERY' }];
-  function slotLabel(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.label : code; }
-  // Ecran cible : pour griser ce qui ne rentre plus (meme principe que convenu : jamais de choix invalide).
-  var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
-  var screenH = PLATFORM_H[plat] || 168;
-  function renderSlots() {
-    var html = '<div id="slotlist" style="margin:8px 0">';
-    var y = 2, total = 2;
-    slotsOrder.forEach(function (it) { total += natH(it.code); });
-    slotsOrder.forEach(function (it, i) {
-      var h = natH(it.code), fits = y + h <= screenH;
-      html += '<div style="display:flex;align-items:center;gap:6px;background:#1b2a55;border-radius:8px;padding:8px 10px;margin-bottom:6px' +
-        (fits ? '' : ';opacity:0.45') + '">' +
-        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) + (fits ? '' : ' <small style="color:#ff8080">(ne rentre plus)</small>') + '</div>' +
-        '<button type="button" data-up="' + i + '" style="padding:6px 10px">&#9650;</button>' +
-        '<button type="button" data-dn="' + i + '" style="padding:6px 10px">&#9660;</button>' +
-        '<button type="button" data-rm="' + i + '" style="padding:6px 10px;color:#ff6666">&times;</button>' +
-        '</div>';
-      y += h;
+  var slotsList = parseSlots(cur.slots);
+  if (!slotsList.length) slotsList = DEFAULT_SLOTS.map(function (d) { return { code: d.code, x: d.x, y: d.y, style: 0 }; });
+  var selSlot = -1;
+  var PREVIEW_SCALE = 2;
+  function renderSlotsUI() {
+    $('slotbox').innerHTML =
+      '<div id="sltPrevWrap" style="position:relative;margin:12px auto;width:' + (144 * PREVIEW_SCALE) +
+        'px;height:' + (168 * PREVIEW_SCALE) + 'px;background:#00205a;border:3px solid #666;border-radius:8px;overflow:hidden"></div>' +
+      '<div id="sltWarn" style="color:#f44336;font-size:12px;text-align:center;margin-top:4px"></div>' +
+      '<div id="sltEdit" style="margin-top:10px"></div>' +
+      '<div id="sltBtns" style="margin-top:8px"></div>' +
+      '<div id="sltAdd" style="margin-top:8px"></div>' +
+      '<div id="sltReset" style="margin-top:8px"></div>';
+    renderPreview(); renderEdit(); renderButtons(); renderAddMenu(); renderReset();
+  }
+  function renderPreview() {
+    var wrap = $('sltPrevWrap'); wrap.innerHTML = '';
+    var warns = [];
+    function addWarn(t) { for (var k = 0; k < warns.length; k++) if (warns[k] === t) return; warns.push(t); }
+    slotsList.forEach(function (s, i) {
+      var c = catOf(s.code), h = c ? c.h : 20, w = c ? c.w : 40;
+      var el = document.createElement('div');
+      el.style.position = 'absolute';
+      el.style.boxSizing = 'border-box';
+      el.style.cursor = 'pointer';
+      el.style.left = (s.x * PREVIEW_SCALE) + 'px';
+      el.style.top = (s.y * PREVIEW_SCALE) + 'px';
+      el.style.width = (w * PREVIEW_SCALE) + 'px';
+      el.style.height = (h * PREVIEW_SCALE) + 'px';
+      drawSlotPreview(el, s.code, w * PREVIEW_SCALE, h * PREVIEW_SCALE);
+      var bad = slotConflicts(i).length > 0;
+      el.style.border = i === selSlot ? '3px solid #ffb000' : bad ? '2px dashed #f44336' : '1px solid #2a3d6b';
+      el.onclick = function (ev) { ev.stopPropagation(); selSlot = i; renderPreview(); renderEdit(); renderButtons(); };
+      wrap.appendChild(el);
     });
-    html += '</div>';
-    var remaining = SLOTS_CAT.filter(function (c) { return !slotsOrder.some(function (it) { return it.code === c.code; }); });
-    if (remaining.length) {
-      html += '<select id="slotadd" style="margin-bottom:8px"><option value="">+ Ajouter un element</option>' +
-        remaining.map(function (c) {
-          var wouldFit = total + c.h <= screenH;
-          return '<option value="' + c.code + '"' + (wouldFit ? '' : ' disabled') + '>' + c.label + (wouldFit ? '' : ' (ne rentre plus)') + '</option>';
-        }).join('') + '</select>';
-    }
-    $('slotbox').innerHTML = html;
-    var ups = $('slotbox').querySelectorAll('[data-up]');
-    for (var u = 0; u < ups.length; u++) ups[u].onclick = function () {
-      var i = parseInt(this.getAttribute('data-up'), 10);
-      if (i > 0) { var t = slotsOrder[i - 1]; slotsOrder[i - 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
-    };
-    var dns = $('slotbox').querySelectorAll('[data-dn]');
-    for (var d = 0; d < dns.length; d++) dns[d].onclick = function () {
-      var i = parseInt(this.getAttribute('data-dn'), 10);
-      if (i < slotsOrder.length - 1) { var t = slotsOrder[i + 1]; slotsOrder[i + 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
-    };
-    var rms = $('slotbox').querySelectorAll('[data-rm]');
-    for (var rI = 0; rI < rms.length; rI++) rms[rI].onclick = function () {
-      slotsOrder.splice(parseInt(this.getAttribute('data-rm'), 10), 1); renderSlots();
-    };
-    if ($('slotadd')) $('slotadd').onchange = function () {
-      if (this.value) { slotsOrder.push({ code: this.value }); renderSlots(); }
+    slotsList.forEach(function (s, i) {
+      var r = slotRect(s);
+      if (r.x + r.w > 144 || r.y + r.h > 168) addWarn(s.code + ' : d\u00e9passe');
+      for (var j = i + 1; j < slotsList.length; j++) {
+        if (rectsOverlap(r, slotRect(slotsList[j]))) addWarn(s.code + ' / ' + slotsList[j].code);
+      }
+    });
+    wrap.onclick = function () { selSlot = -1; renderPreview(); renderEdit(); renderButtons(); };
+    $('sltWarn').innerHTML = warns.length
+      ? '\u26a0 ' + warns.join(' \u2022 ') + ' (chevauchement / d\u00e9bordement, enregistrement autoris\u00e9)'
+      : '';
+  }
+  function renderEdit() {
+    var e = $('sltEdit');
+    if (selSlot < 0 || selSlot >= slotsList.length) { e.innerHTML = '<small>Touchez un \u00e9l\u00e9ment dans l\'aper\u00e7u pour l\'\u00e9diter.</small>'; return; }
+    var s = slotsList[selSlot], c = catOf(s.code);
+    var mw = c ? c.w : 40, mh = c ? c.h : 20;
+    e.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:10px">' +
+      '<div style="font-weight:700;margin-bottom:6px">' + (c ? c.label : s.code) + '</div>' +
+      '<label>X : <span id="xv">' + s.x + '</span></label>' +
+      '<input type="range" id="sltX" min="0" max="' + Math.max(0, 144 - mw) + '" value="' + s.x + '" style="width:100%">' +
+      '<label>Y : <span id="yv">' + s.y + '</span></label>' +
+      '<input type="range" id="sltY" min="0" max="' + Math.max(0, 168 - mh) + '" value="' + s.y + '" style="width:100%">' +
+      '</div>';
+    $('sltX').oninput = function () { s.x = parseInt(this.value, 10); $('xv').textContent = s.x; renderPreview(); };
+    $('sltY').oninput = function () { s.y = parseInt(this.value, 10); $('yv').textContent = s.y; renderPreview(); };
+  }
+  function renderButtons() {
+    var b = $('sltBtns');
+    if (selSlot < 0) { b.innerHTML = ''; return; }
+    b.innerHTML = '<div style="display:flex;gap:6px;justify-content:center">' +
+      '<button type="button" id="sltUp" style="width:auto;margin:0;padding:8px 14px">\u25b2</button>' +
+      '<button type="button" id="sltDn" style="width:auto;margin:0;padding:8px 14px">\u25bc</button>' +
+      '<button type="button" id="sltRm" style="width:auto;margin:0;padding:8px 14px;color:#ff6666">\u2715</button>' +
+      '</div>';
+    $('sltUp').onclick = function () { if (selSlot > 0) { var t = slotsList[selSlot - 1]; slotsList[selSlot - 1] = slotsList[selSlot]; slotsList[selSlot] = t; selSlot--; renderSlotsUI(); } };
+    $('sltDn').onclick = function () { if (selSlot < slotsList.length - 1) { var t = slotsList[selSlot + 1]; slotsList[selSlot + 1] = slotsList[selSlot]; slotsList[selSlot] = t; selSlot++; renderSlotsUI(); } };
+    $('sltRm').onclick = function () { slotsList.splice(selSlot, 1); selSlot = -1; renderSlotsUI(); };
+  }
+  function renderAddMenu() {
+    var a = $('sltAdd');
+    var rem = SLOTS_CAT.filter(function (c) { return !slotsList.some(function (s) { return s.code === c.code; }); });
+    if (!rem.length) { a.innerHTML = ''; return; }
+    a.innerHTML = '<select id="slotadd" style="width:100%"><option value="">+ Ajouter un \u00e9l\u00e9ment</option>' +
+      rem.map(function (c) { return '<option value="' + c.code + '">' + c.label + ' (' + c.w + '\u00d7' + c.h + ')</option>'; }).join('') + '</select>';
+    $('slotadd').onchange = function () {
+      if (!this.value) return;
+      var c = catOf(this.value);
+      var bestX = 0, bestY = 0, zero = false;
+      for (var yy = 0; yy <= 168 - c.h && !zero; yy += 2) {
+        for (var xx = 0; xx <= 144 - c.w; xx += 2) {
+          var r = { x: xx, y: yy, w: c.w, h: c.h }, hit = false;
+          for (var i = 0; i < slotsList.length; i++) {
+            if (rectsOverlap(r, slotRect(slotsList[i]))) { hit = true; break; }
+          }
+          if (!hit) { bestX = xx; bestY = yy; zero = true; break; }
+        }
+      }
+      if (!zero) {
+        var bestScore = 1e9;
+        for (var yy2 = 0; yy2 <= 168 - c.h; yy2 += 4) {
+          for (var xx2 = 0; xx2 <= 144 - c.w; xx2 += 4) {
+            var r2 = { x: xx2, y: yy2, w: c.w, h: c.h }, ov = 0;
+            for (var j = 0; j < slotsList.length; j++) {
+              var s2 = slotRect(slotsList[j]);
+              var iw = Math.min(r2.x + r2.w, s2.x + s2.w) - Math.max(r2.x, s2.x);
+              var ih = Math.min(r2.y + r2.h, s2.y + s2.h) - Math.max(r2.y, s2.y);
+              if (iw > 0 && ih > 0) ov += iw * ih;
+            }
+            if (ov < bestScore || (ov === bestScore && yy2 > bestY)) { bestScore = ov; bestX = xx2; bestY = yy2; }
+          }
+        }
+      }
+      slotsList.push({ code: c.code, x: bestX, y: bestY, style: 0 });
+      selSlot = slotsList.length - 1; renderSlotsUI();
     };
   }
-  h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
-       '<small>La taille suit le contenu de chaque element ; seul l\'ordre se choisit ici (prochaine etape : toucher directement l\'endroit voulu).</small>' +
+  function renderReset() {
+    $('sltReset').innerHTML = '<button type="button" id="sltRst" style="width:100%;background:#5a3a1b;color:#ffcc80;font-size:14px;padding:10px;border:0;border-radius:8px;cursor:pointer">R\u00e9initialiser la disposition</button>';
+    $('sltRst').onclick = function () {
+      slotsList = DEFAULT_SLOTS.map(function (d) { return { code: d.code, x: d.x, y: d.y, style: 0 }; });
+      selSlot = -1; renderSlotsUI();
+    };
+  }
+  h += '<h1 style="margin-top:26px">Disposition</h1>' +
+       '<small>Touchez un element dans l\'apercu pour le deplacer (X, Y). Les chevauchements sont signales mais autorises.</small>' +
        '<div id="slotbox"></div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
   $('app').innerHTML = h;
-  renderSlots();
+  renderSlotsUI();
   ids.forEach(function (k) { $(k).value = cur[k]; });
   $('city').addEventListener('change', function () { $('tzoff').value = String(cityOff($('city').value)); });
   $('tzdef').onclick = function () { $('tzoff').value = String(cityOff($('city').value)); };
@@ -751,24 +896,23 @@ function pageMain(cur, C, S, plat, LO) {
   try { CC = JSON.parse(cur.cc || '[]'); } catch (e1) {}
   while (CC.length < 40) CC.push(0);
   if ($('ccbox')) colorEditor();
-  // N'affiche que les reglages qui agissent : selon la disposition, la langue et le type de lieu.
   var wasEn = false;
   function show(k, on) { if ($('w_' + k)) $('w_' + k).style.display = on ? '' : 'none'; }
   function applyLayout() {
     var v = $('simple') ? $('simple').value : '', d = v === '2';
     var L = $('lang');
-    if (L) {   // layout "data" : pas d'anglais (on le remet si l'on change de disposition avant d'enregistrer)
+    if (L) {
       var en = L.querySelector('option[value="1"]');
       en.hidden = en.disabled = d;
       if (d && L.value === '1') { wasEn = true; L.value = '0'; }
       else if (!d && wasEn) { wasEn = false; L.value = '1'; }
     }
     ['bigz', 'style', 'pat', 'cc'].forEach(function (k) { show(k, !d); });
-    show('lang', !d);   // disposition data : toujours en hebreu, le choix de langue ne sert pas
-    show('lbl', !d && v !== '0' && !(L && L.value === '1'));   // titres : hebreu, et pas en disposition complete
+    show('lang', !d);
+    show('lbl', !d && v !== '0' && !(L && L.value === '1'));
     show('sleepg', d);
     show('city', $('mode').value === 'city');
-    show('tzoff', $('mode').value === 'city');   // le fuseau ne sert qu'en mode ville
+    show('tzoff', $('mode').value === 'city');
     show('latlon', $('mode').value === 'manual');
     if ($('fmtdata')) $('fmtdata').style.display = d ? 'block' : 'none';
   }
@@ -777,11 +921,8 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    var sy = 2;
-    var slotsStr = slotsOrder.map(function (it) {
-      var s = it.code + ':2:' + sy + ':0';
-      sy += natH(it.code);
-      return s;
+    var slotsStr = slotsList.map(function (s) {
+      return s.code + ':' + s.x + ':' + s.y + ':' + (s.style || 0);
     }).join(',');
     var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });
@@ -821,7 +962,6 @@ function configHtml() {
     o_tzeit: localStorage.getItem('o_tzeit') || '0',
     o_base: localStorage.getItem('o_base') || '0',
     o_lehumra: localStorage.getItem('o_lehumra') || '0',
-    o_round: localStorage.getItem('o_round') || '0',
     o_round: localStorage.getItem('o_round') || '0',
     wx_src: localStorage.getItem('wx_src') || 'Open-Meteo',
     slots: localStorage.getItem('slots') || ''
@@ -882,12 +1022,12 @@ Pebble.addEventListener('webviewclosed', function (e) {
           ((parseInt(o.o_lehumra, 10) || 0) << 12) | ((parseInt(o.o_round, 10) || 0) << 16)
   };
 
-  if (msg.SIMPLE === 2) {   // layout "data" : hebreu seulement, grille normale sur la page 2
+  if (msg.SIMPLE === 2) {
     if (msg.LANG === 1) msg.LANG = 0;
     msg.STYLE = 0;
   }
 
-  msg.ZTZ = NO_ZONE;   // heure de la montre (telephone) sauf si une ville est choisie
+  msg.ZTZ = NO_ZONE;
   if (o.mode === 'city') {
     var c = CITIES[parseInt(o.city, 10)] || CITIES[0];
     msg.LAT = Math.round(c[2] * 10000);
@@ -895,7 +1035,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
     localStorage.setItem('wlat', c[2]);
     localStorage.setItem('wlon', c[3]);
     msg.CITYNAME = (msg.LANG === 1) ? c[0] : c[1];
-    msg.ZTZ = isNaN(parseInt(o.tzoff, 10)) ? NO_ZONE : parseInt(o.tzoff, 10);   // decalage choisi (par defaut : celui de la ville)
+    msg.ZTZ = isNaN(parseInt(o.tzoff, 10)) ? NO_ZONE : parseInt(o.tzoff, 10);
   } else if (o.mode === 'manual') {
     var la = parseFloat(o.lat), lo = parseFloat(o.lon);
     if (!isNaN(la) && !isNaN(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) {
@@ -907,9 +1047,6 @@ Pebble.addEventListener('webviewclosed', function (e) {
     }
   }
 
-  // La boite de reception de l'Aplite ne fait que 128 octets : un seul message avec tous les reglages
-  // (+ position + nom de ville) depasse cette taille et serait rejete en bloc. On l'envoie donc en deux
-  // messages courts, l'un apres l'autre.
   var A = {}, B = {}, C = {};
   ['TZOFF', 'CANDLE', 'ISRAEL', 'LANG', 'STYLE', 'BIGZ', 'PAT'].forEach(function (k) { if (k in msg) A[k] = msg[k]; });
   ['SIMPLE', 'SLEEPG', 'LBLPOS', 'ZTZ'].forEach(function (k) { if (k in msg) C[k] = msg[k]; });
