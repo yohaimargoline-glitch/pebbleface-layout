@@ -21,7 +21,7 @@
 #define PK_WCODE    9
 #define PK_WTIME    10
 #define PK_ZTZ      22   // decalage de la ville choisie (minutes)
-#define PK_SLOTS    23   // disposition personnalisable (chaine "CODE:TAILLE:STYLE,...", 220 car. max)
+#define PK_SLOTS    23   // disposition personnalisable (chaine "CODE:X:Y:W:H:STYLE,...", 220 car. max)
 static int s_ztz = NO_ZONE;       // decalage de la ville choisie (minutes), envoye par le telephone : toute l'heure suit la ville
 static bool s_ztzset = false;
 static int eff_off(time_t now);
@@ -2092,15 +2092,16 @@ typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY,
   SLOT_SUN, SLOT_FETE, SLOT_MOLAD, SLOT_ROSHCHODESH, SLOT_PARACHA, SLOT_WEATHER_NOW,
   SLOT_STEPS, SLOT_SLEEP, SLOT_CALORIES, SLOT_DISTANCE, SLOT_ACTIVE_MIN, SLOT_HEARTRATE,
   SLOT_MOON, SLOT_BLUETOOTH, SLOT_HORAIRES, SLOT_FORECAST7 } SlotItem;
-typedef struct { SlotItem item; int x; int y; int style; } SlotCfg;
+// w/h = 0 : taille par defaut (largeur jusqu'au bord droit, hauteur = slot_natural_h).
+typedef struct { SlotItem item; int x; int y; int w; int h; int style; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
 #define MAX_SLOTS 10
 static SlotCfg s_slots[MAX_SLOTS] = {
-  { SLOT_HDATE,     2,   2, 0 },
-  { SLOT_CLOCK,     2,  30, 0 },
-  { SLOT_FORECAST7, 2,  98, 0 },
-  { SLOT_BATTERY,   2, 145, 0 },
+  { SLOT_HDATE,     2,   2, 0, 0, 0 },
+  { SLOT_CLOCK,     2,  30, 0, 0, 0 },
+  { SLOT_FORECAST7, 2,  98, 0, 0, 0 },
+  { SLOT_BATTERY,   2, 145, 0, 0, 0 },
 };
 static int s_nslots = 4;
 
@@ -2158,6 +2159,8 @@ static SlotItem slot_item_from_code(const char *s) {
 // pixels sur l'ecran de reference 144x168 (coin superieur gauche de l'element). Envoyee par la page
 // de reglages, remplace s_slots/s_nslots. Ignore ce qu'elle ne reconnait pas (compat future) ; si rien
 // n'est reconnu, la disposition de test ci-dessus reste en place.
+// Format : "CODE:X:Y:W:H:STYLE,..." (ex: "HDATE:2:2:140:26:0,CLOCK:2:30:140:65:0"). W et H sont saisis
+// dans la page de reglages (0 = par defaut). Les entrees mal formees (pas 6 champs) sont ignorees.
 static void parse_slots(const char *str) {
   if (!str || !str[0]) return;
   static char buf[220];
@@ -2167,20 +2170,23 @@ static void parse_slots(const char *str) {
   while (p && *p && n < MAX_SLOTS) {
     char *comma = strchr(p, ',');
     if (comma) *comma = 0;
-    char *c1 = strchr(p, ':');
-    if (c1) {
-      *c1 = 0;
-      char *c2 = strchr(c1 + 1, ':');
-      char *c3 = c2 ? strchr(c2 + 1, ':') : NULL;
-      int sx = atoi(c1 + 1);
-      int sy = c2 ? atoi(c2 + 1) : 0;
-      int style = c3 ? atoi(c3 + 1) : 0;
-      SlotItem it = slot_item_from_code(p);
+    char *f[6] = { 0, 0, 0, 0, 0, 0 };
+    int nf = 0;
+    char *q = p;
+    while (q && nf < 6) {
+      f[nf++] = q;
+      char *c = strchr(q, ':');
+      if (c) { *c = 0; q = c + 1; } else q = NULL;
+    }
+    if (nf == 6) {
+      SlotItem it = slot_item_from_code(f[0]);
       if (it != SLOT_NONE) {
         s_slots[n].item = it;
-        s_slots[n].x = sx;
-        s_slots[n].y = sy;
-        s_slots[n].style = style;
+        s_slots[n].x = atoi(f[1]);
+        s_slots[n].y = atoi(f[2]);
+        s_slots[n].w = atoi(f[3]);
+        s_slots[n].h = atoi(f[4]);
+        s_slots[n].style = atoi(f[5]);
         n++;
       }
     }
@@ -2196,8 +2202,7 @@ static void parse_slots(const char *str) {
 // l'ancien ecran plein (sec_fete, draw_molad, draw_rosh_chodesh, sec_meteo) qui dessinent toujours
 // depuis le bord gauche : pour ces 4 elements, x est pour l'instant ignore (comme si x = 0). A adapter
 // si on veut vraiment les decaler horizontalement.
-static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y, int h) {
-  const int W = s_g.W - x;
+static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y, int h, int W) {
   switch (item) {
     case SLOT_HORAIRES:
       if (style == 0) {   // liste verticale : une ligne par horaire restant de la journee
@@ -2377,9 +2382,10 @@ static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *
   graphics_fill_rect(ctx, GRect(0, 0, s_g.W, s_g.H), 0, GCornerNone);
   for (int i = 0; i < s_nslots; i++) {
     int x = DX(s_slots[i].x), y = DY(s_slots[i].y);
-    int h = DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
-    if (x >= s_g.W || y + h > s_g.H) continue;   // filet de securite : la montre ignore ce qui ne rentre pas
-    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h);
+    int h = s_slots[i].h > 0 ? DY(s_slots[i].h) : DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
+    int w = s_slots[i].w > 0 ? DX(s_slots[i].w) : s_g.W - x;
+    if (x >= s_g.W || y + h > s_g.H || x + w > s_g.W) continue;   // filet de securite : la montre ignore ce qui ne rentre pas
+    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h, w);
   }
 }
 

@@ -670,80 +670,159 @@ function pageMain(cur, C, S, plat, LO) {
       h += '<div id="w_' + s[0] + '">' + (s[0] === 'pat' ? '<div id="patbox" style="display:none">' + sel1 + '</div>' : sel1) + '</div>';
     }
   });
-  // Prototype : disposition personnalisable (empilement libre, sans grille figee).
-  // Catalogue limite a 3 elements pour cette premiere validation de bout en bout.
-  // Hauteur propre a chaque element (doit rester synchronisee avec slot_natural_h cote montre,
-  // src/c/main.c). Plus de "taille" a choisir : la hauteur suit le contenu, seul l'ordre (donc le Y)
-  // se choisit ici. x = 2 (petite marge) pour tous : le decoupage en colonnes viendra plus tard.
+  // Prototype : disposition personnalisable, canevas de reference 144 x hauteur d'ecran. Chaque element
+  // est place par X, Y (coin superieur gauche) et dimensionne par W, H, en pixels de reference
+  // (memes unites que la montre, qui les met a l'echelle via DX()/DY()).
+  // Catalogue limite a 3 elements pour cette premiere validation.
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', h: 26 },
-    { code: 'CLOCK', label: 'Horloge', h: 65 },
-    { code: 'BATTERY', label: 'Batterie', h: 20 }
+    { code: 'HDATE', label: 'Date hebraique', h: 26, sample: 'תשפ״ו' },
+    { code: 'CLOCK', label: 'Horloge', h: 65, sample: '10:59' },
+    { code: 'BATTERY', label: 'Batterie', h: 20, sample: 'Batterie 61 %' }
   ];
-  function natH(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.h : 20; }
+  function catOf(code) { return SLOTS_CAT.filter(function (c) { return c.code === code; })[0] || null; }
+  function slotLabel(code) { var f = catOf(code); return f ? f.label : code; }
+  function sampleOf(code) { var f = catOf(code); return f ? f.sample : code; }
+  // Format envoye a la montre : "CODE:X:Y:W:H:STYLE,..." (lu par parse_slots dans src/c/main.c).
   function parseSlotsStr(str) {
     var out = [];
     (str || '').split(',').forEach(function (p) {
-      var parts = p.split(':');
-      if (parts[0] && natH(parts[0])) out.push({ code: parts[0] });
+      var f = p.split(':');
+      if (f.length === 6 && catOf(f[0])) out.push({ code: f[0], x: +f[1], y: +f[2], w: +f[3], h: +f[4], style: +f[5] });
     });
     return out;
   }
-  var slotsOrder = parseSlotsStr(cur.slots);
-  if (!slotsOrder.length) slotsOrder = [{ code: 'HDATE' }, { code: 'CLOCK' }, { code: 'BATTERY' }];
-  function slotLabel(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.label : code; }
-  // Ecran cible : pour griser ce qui ne rentre plus (meme principe que convenu : jamais de choix invalide).
+  // Ecran cible : la hauteur depend du modele de montre (memes valeurs que l'ancien prototype).
   var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
+  var W_REF = 144;
   var screenH = PLATFORM_H[plat] || 168;
-  function renderSlots() {
-    var html = '<div id="slotlist" style="margin:8px 0">';
-    var y = 2, total = 2;
-    slotsOrder.forEach(function (it) { total += natH(it.code); });
-    slotsOrder.forEach(function (it, i) {
-      var h = natH(it.code), fits = y + h <= screenH;
-      html += '<div style="display:flex;align-items:center;gap:6px;background:#1b2a55;border-radius:8px;padding:8px 10px;margin-bottom:6px' +
-        (fits ? '' : ';opacity:0.45') + '">' +
-        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) + (fits ? '' : ' <small style="color:#ff8080">(ne rentre plus)</small>') + '</div>' +
-        '<button type="button" data-up="' + i + '" style="padding:6px 10px">&#9650;</button>' +
-        '<button type="button" data-dn="' + i + '" style="padding:6px 10px">&#9660;</button>' +
-        '<button type="button" data-rm="' + i + '" style="padding:6px 10px;color:#ff6666">&times;</button>' +
-        '</div>';
-      y += h;
+  var SCALE = 2;   // zoom de l'apercu : 1 pixel de montre = 2 pixels a l'ecran
+  var items = parseSlotsStr(cur.slots);
+  if (!items.length) items = [
+    { code: 'HDATE', x: 2, y: 2, w: 140, h: 26, style: 0 },
+    { code: 'CLOCK', x: 2, y: 28, w: 140, h: 65, style: 0 },
+    { code: 'BATTERY', x: 2, y: 93, w: 140, h: 20, style: 0 }
+  ];
+  var sel = items.length ? 0 : -1;   // element selectionne (index dans items, -1 = aucun)
+  function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+  // Un element est "mauvais" s'il sort de l'ecran ou chevauche un autre : il est signale, et l'enregistrement est refuse.
+  function isBad(i) {
+    var it = items[i];
+    if (it.x < 0 || it.y < 0 || it.w < 1 || it.h < 1 || it.x + it.w > W_REF || it.y + it.h > screenH) return true;
+    return items.some(function (o, j) { return j !== i && overlaps(it, o); });
+  }
+  function anyBad() { return items.some(function (it, i) { return isBad(i); }); }
+  function drawCanvas() {
+    var cv = $('slotcv');
+    cv.width = W_REF * SCALE; cv.height = screenH * SCALE;
+    cv.style.width = (W_REF * SCALE) + 'px'; cv.style.height = (screenH * SCALE) + 'px';
+    var g = cv.getContext('2d');
+    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    g.fillStyle = '#000'; g.fillRect(0, 0, W_REF, screenH);
+    g.font = '9px sans-serif'; g.textBaseline = 'top';
+    items.forEach(function (it, i) {
+      g.fillStyle = isBad(i) ? '#5a1f1f' : '#1b2a55';
+      g.fillRect(it.x, it.y, it.w, it.h);
+      g.fillStyle = '#ffffff';
+      g.fillText(sampleOf(it.code), it.x + 2, it.y + 2);
+      g.strokeStyle = i === sel ? '#ffb300' : '#4a5a8a';
+      g.strokeRect(it.x + 0.5, it.y + 0.5, it.w - 1, it.h - 1);
     });
-    html += '</div>';
-    var remaining = SLOTS_CAT.filter(function (c) { return !slotsOrder.some(function (it) { return it.code === c.code; }); });
-    if (remaining.length) {
-      html += '<select id="slotadd" style="margin-bottom:8px"><option value="">+ Ajouter un element</option>' +
-        remaining.map(function (c) {
-          var wouldFit = total + c.h <= screenH;
-          return '<option value="' + c.code + '"' + (wouldFit ? '' : ' disabled') + '>' + c.label + (wouldFit ? '' : ' (ne rentre plus)') + '</option>';
-        }).join('') + '</select>';
+  }
+  function renderPanel() {
+    var box = $('slotpanel');
+    if (sel < 0) { box.innerHTML = ''; return; }
+    var it = items[sel];
+    function row(key, label) {
+      return '<span style="display:inline-block;margin:4px 10px 4px 0;font-size:13px">' + label + ' ' +
+        '<button type="button" data-act="step" data-k="' + key + '" data-d="-1" style="padding:4px 8px">-1</button> ' +
+        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:54px"> ' +
+        '<button type="button" data-act="step" data-k="' + key + '" data-d="1" style="padding:4px 8px">+1</button></span>';
     }
-    $('slotbox').innerHTML = html;
-    var ups = $('slotbox').querySelectorAll('[data-up]');
-    for (var u = 0; u < ups.length; u++) ups[u].onclick = function () {
-      var i = parseInt(this.getAttribute('data-up'), 10);
-      if (i > 0) { var t = slotsOrder[i - 1]; slotsOrder[i - 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
-    };
-    var dns = $('slotbox').querySelectorAll('[data-dn]');
-    for (var d = 0; d < dns.length; d++) dns[d].onclick = function () {
-      var i = parseInt(this.getAttribute('data-dn'), 10);
-      if (i < slotsOrder.length - 1) { var t = slotsOrder[i + 1]; slotsOrder[i + 1] = slotsOrder[i]; slotsOrder[i] = t; renderSlots(); }
-    };
-    var rms = $('slotbox').querySelectorAll('[data-rm]');
-    for (var rI = 0; rI < rms.length; rI++) rms[rI].onclick = function () {
-      slotsOrder.splice(parseInt(this.getAttribute('data-rm'), 10), 1); renderSlots();
-    };
-    if ($('slotadd')) $('slotadd').onchange = function () {
-      if (this.value) { slotsOrder.push({ code: this.value }); renderSlots(); }
-    };
+    box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
+      '<div style="font-size:13px;margin-bottom:6px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
+      row('x', 'X') + row('y', 'Y') + row('w', 'W') + row('h', 'H') +
+      '<div style="margin-top:6px"><button type="button" data-act="ctrh" style="padding:4px 8px">Centrer H</button> ' +
+      '<button type="button" data-act="ctrv" style="padding:4px 8px">Centrer V</button> ' +
+      '<button type="button" data-act="full" style="padding:4px 8px">Pleine largeur</button></div></div>';
+  }
+  function renderLayers() {
+    var html = items.map(function (it, i) {
+      return '<div data-act="sel" data-i="' + i + '" style="display:flex;align-items:center;gap:6px;background:' +
+        (i === sel ? '#2d3f7a' : '#1b2a55') + ';border-radius:8px;padding:6px 8px;margin-bottom:4px;cursor:pointer">' +
+        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) +
+        (isBad(i) ? ' <small style="color:#ff8080">(hors ecran ou chevauche)</small>' : '') + '</div>' +
+        '<button type="button" data-act="up" data-i="' + i + '" style="padding:4px 8px">&#9650;</button>' +
+        '<button type="button" data-act="dn" data-i="' + i + '" style="padding:4px 8px">&#9660;</button>' +
+        '<button type="button" data-act="rm" data-i="' + i + '" style="padding:4px 8px;color:#ff6666">&times;</button></div>';
+    }).join('');
+    var remaining = SLOTS_CAT.filter(function (c) { return !items.some(function (it) { return it.code === c.code; }); });
+    if (remaining.length) {
+      html += '<select id="slotadd" style="margin-top:4px"><option value="">+ Ajouter un element</option>' +
+        remaining.map(function (c) { return '<option value="' + c.code + '">' + c.label + '</option>'; }).join('') + '</select>';
+    }
+    $('slotlayers').innerHTML = html;
+  }
+  function renderAll() {
+    drawCanvas(); renderPanel(); renderLayers();
+    $('slotwarn').textContent = anyBad() ? 'Un ou plusieurs elements sont hors ecran ou se chevauchent : corrigez-les avant d\'enregistrer.' : '';
+  }
+  function editSlot(fn) { if (sel < 0) return; fn(items[sel]); renderAll(); }
+  function wireSlots() {
+    // Toucher un bloc de l'apercu le selectionne (le dernier dessine, donc celui du dessus, est pris en premier).
+    $('slotcv').addEventListener('click', function (e) {
+      var r = this.getBoundingClientRect();
+      var rx = (e.clientX - r.left) * W_REF / r.width, ry = (e.clientY - r.top) * screenH / r.height;
+      for (var i = items.length - 1; i >= 0; i--) {
+        var it = items[i];
+        if (rx >= it.x && rx < it.x + it.w && ry >= it.y && ry < it.y + it.h) { sel = i; renderAll(); return; }
+      }
+    });
+    $('slotpanel').addEventListener('click', function (e) {
+      var t = e.target, act = t.getAttribute('data-act');
+      if (!act) return;
+      editSlot(function (it) {
+        if (act === 'step') it[t.getAttribute('data-k')] += +t.getAttribute('data-d');
+        else if (act === 'ctrh') it.x = Math.round((W_REF - it.w) / 2);
+        else if (act === 'ctrv') it.y = Math.round((screenH - it.h) / 2);
+        else if (act === 'full') { it.x = 0; it.w = W_REF; }
+      });
+    });
+    $('slotpanel').addEventListener('change', function (e) {
+      var k = e.target.getAttribute('data-k'), n = Math.round(Number(e.target.value));
+      if (k && sel >= 0 && !isNaN(n)) editSlot(function (it) { it[k] = n; });
+    });
+    $('slotlayers').addEventListener('click', function (e) {
+      var t = e.target;
+      while (t && t !== this && !t.getAttribute('data-act')) t = t.parentNode;
+      if (!t || t === this) return;
+      var i = +t.getAttribute('data-i'), act = t.getAttribute('data-act');
+      if (act === 'sel') sel = i;
+      else if (act === 'up' && i > 0) { var a = items[i]; items[i] = items[i - 1]; items[i - 1] = a; sel = i - 1; }
+      else if (act === 'dn' && i < items.length - 1) { var b = items[i]; items[i] = items[i + 1]; items[i + 1] = b; sel = i + 1; }
+      else if (act === 'rm') { items.splice(i, 1); sel = items.length ? Math.min(sel, items.length - 1) : -1; }
+      renderAll();
+    });
+    $('slotlayers').addEventListener('change', function (e) {
+      if (e.target.id !== 'slotadd' || !e.target.value) return;
+      var c = catOf(e.target.value), bottom = 2;
+      items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
+      items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0 });
+      sel = items.length - 1;
+      renderAll();
+    });
   }
   h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
-       '<small>La taille suit le contenu de chaque element ; seul l\'ordre se choisit ici (prochaine etape : toucher directement l\'endroit voulu).</small>' +
-       '<div id="slotbox"></div>';
+       '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges sont hors ecran ou se chevauchent.</small>' +
+       '<div id="slotbox">' +
+       '<canvas id="slotcv" style="display:block;margin:8px 0;border:1px solid #445;max-width:100%;touch-action:manipulation"></canvas>' +
+       '<div id="slotpanel"></div>' +
+       '<div id="slotlayers" style="margin:8px 0"></div>' +
+       '<div id="slotwarn" style="color:#ff8080;font-size:13px"></div>' +
+       '</div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
   $('app').innerHTML = h;
-  renderSlots();
+  wireSlots();
+  renderAll();
   ids.forEach(function (k) { $(k).value = cur[k]; });
   $('city').addEventListener('change', function () { $('tzoff').value = String(cityOff($('city').value)); });
   $('tzdef').onclick = function () { $('tzoff').value = String(cityOff($('city').value)); };
@@ -777,11 +856,9 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    var sy = 2;
-    var slotsStr = slotsOrder.map(function (it) {
-      var s = it.code + ':2:' + sy + ':0';
-      sy += natH(it.code);
-      return s;
+    if (anyBad()) { $('slotwarn').textContent = 'Corrigez les elements signales avant d\'enregistrer.'; return; }
+    var slotsStr = items.map(function (it) {
+      return [it.code, it.x, it.y, it.w, it.h, it.style || 0].join(':');
     }).join(',');
     var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });
