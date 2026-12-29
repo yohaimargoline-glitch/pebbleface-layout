@@ -754,11 +754,12 @@ function pageMain(cur, C, S, plat, LO) {
     }).join('');
     box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
       '<div style="font-size:13px;margin-bottom:4px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
-      '<div style="font-size:12px;margin-bottom:6px">Pas : ' + steps + '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">' +
+      '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">' +
         '<div>' + cross + '</div>' +
-        '<div style="flex:1 1 110px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">' +
-          field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') + '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px">' + steps + '</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+        field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') +
       '</div>' +
       (catOf(it.code).outline ? '<div style="margin:8px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;padding:4px">' +
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
