@@ -706,7 +706,7 @@ function pageMain(cur, C, S, plat, LO) {
   ];
   var sel = items.length ? 0 : -1;   // element selectionne (index dans items, -1 = aucun)
   function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
-  // Un element est "mauvais" s'il sort de l'ecran ou chevauche un autre : il est signale, et l'enregistrement est refuse.
+  // Un element est "signale" s'il sort de l'ecran ou chevauche un autre. C'est un avertissement seulement : l'enregistrement reste possible.
   function isBad(i) {
     var it = items[i];
     if (it.x < 0 || it.y < 0 || it.w < 1 || it.h < 1 || it.x + it.w > W_REF || it.y + it.h > screenH) return true;
@@ -730,19 +730,32 @@ function pageMain(cur, C, S, plat, LO) {
       g.strokeRect(it.x + 0.5, it.y + 0.5, it.w - 1, it.h - 1);
     });
   }
+  var STEP = 1;   // pas des fleches de la croix, en pixels (1, 5 ou 10)
   function renderPanel() {
     var box = $('slotpanel');
     if (sel < 0) { box.innerHTML = ''; return; }
     var it = items[sel];
-    function row(key, label) {
-      return '<span style="display:inline-block;margin:4px 10px 4px 0;font-size:13px">' + label + ' ' +
-        '<button type="button" data-act="step" data-k="' + key + '" data-d="-1" style="padding:4px 8px">-1</button> ' +
-        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:54px"> ' +
-        '<button type="button" data-act="step" data-k="' + key + '" data-d="1" style="padding:4px 8px">+1</button></span>';
+    function field(key, label) {
+      return '<label style="display:inline-block;width:46%;margin:6px 2% 6px 0;font-size:13px">' + label + '<br>' +
+        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:100%;font-size:16px;padding:6px;box-sizing:border-box"></label>';
     }
+    function arrow(k, d, s) {
+      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="width:60px;height:48px;font-size:20px;padding:0">' + s + '</button>';
+    }
+    var cross = '<div style="display:grid;grid-template-columns:60px 60px 60px;gap:4px;justify-content:center;margin:10px 0">' +
+      '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
+      arrow('x', -1, '&#9664;') + '<span style="font-size:12px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
+      '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
+    var steps = [1, 5, 10].map(function (s) {
+      return '<button type="button" data-act="pas" data-v="' + s + '" style="padding:6px 12px;margin:2px;' +
+        (s === STEP ? 'background:#ffb300;color:#000' : '') + '">' + s + ' px</button>';
+    }).join('');
     box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
       '<div style="font-size:13px;margin-bottom:6px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
-      row('x', 'X') + row('y', 'Y') + row('w', 'W') + row('h', 'H') +
+      '<div style="font-size:13px">Pas de deplacement : ' + steps + '</div>' +
+      cross +
+      '<div>' + field('x', 'X') + field('y', 'Y') + '</div>' +
+      '<div>' + field('w', 'W (largeur)') + field('h', 'H (hauteur)') + '</div>' +
       (catOf(it.code).outline ? '<div style="margin:6px 0;font-size:13px">Contour : <select data-k="outline">' +
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
@@ -770,7 +783,7 @@ function pageMain(cur, C, S, plat, LO) {
   }
   function renderAll() {
     drawCanvas(); renderPanel(); renderLayers();
-    $('slotwarn').textContent = anyBad() ? 'Un ou plusieurs elements sont hors ecran ou se chevauchent : corrigez-les avant d\'enregistrer.' : '';
+    $('slotwarn').textContent = anyBad() ? 'Attention : un ou plusieurs elements depassent l\'ecran ou se chevauchent. C\'est possible : l\'enregistrement reste autorise.' : '';
   }
   function editSlot(fn) { if (sel < 0) return; fn(items[sel]); renderAll(); }
   function wireSlots() {
@@ -786,8 +799,9 @@ function pageMain(cur, C, S, plat, LO) {
     $('slotpanel').addEventListener('click', function (e) {
       var t = e.target, act = t.getAttribute('data-act');
       if (!act) return;
+      if (act === 'pas') { STEP = +t.getAttribute('data-v'); renderPanel(); return; }
       editSlot(function (it) {
-        if (act === 'step') it[t.getAttribute('data-k')] += +t.getAttribute('data-d');
+        if (act === 'nudge') it[t.getAttribute('data-k')] += +t.getAttribute('data-d') * STEP;
         else if (act === 'ctrh') it.x = Math.round((W_REF - it.w) / 2);
         else if (act === 'ctrv') it.y = Math.round((screenH - it.h) / 2);
         else if (act === 'full') { it.x = 0; it.w = W_REF; }
@@ -820,7 +834,7 @@ function pageMain(cur, C, S, plat, LO) {
     });
   }
   h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
-       '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges sont hors ecran ou se chevauchent.</small>' +
+       '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
        '<canvas id="slotcv" style="display:block;margin:8px 0;border:1px solid #445;max-width:100%;touch-action:manipulation"></canvas>' +
        '<div id="slotpanel"></div>' +
@@ -864,7 +878,6 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    if (anyBad()) { $('slotwarn').textContent = 'Corrigez les elements signales avant d\'enregistrer.'; return; }
     var slotsStr = items.map(function (it) {
       return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');
     }).join(',');

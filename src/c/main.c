@@ -2392,7 +2392,7 @@ static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *
     int x = DX(s_slots[i].x), y = DY(s_slots[i].y);
     int h = s_slots[i].h > 0 ? DY(s_slots[i].h) : DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
     int w = s_slots[i].w > 0 ? DX(s_slots[i].w) : s_g.W - x;
-    if (x >= s_g.W || y + h > s_g.H || x + w > s_g.W) continue;   // filet de securite : la montre ignore ce qui ne rentre pas
+    if (x >= s_g.W || y >= s_g.H || x + w <= 0 || y + h <= 0) continue;   // entierement hors ecran : rien a dessiner ; un depassement partiel est dessine et coupe par l'ecran
     draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h, w, s_slots[i].outline);
   }
 }
