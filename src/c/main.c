@@ -2081,24 +2081,53 @@ static void __attribute__((noinline)) draw_page_data(GContext *ctx) {
 #endif
 }
 
-// ---------- Prototype : disposition personnalisable, emplacements en bandes (4 elements de test) ----------
-// Chaque bande = un element + une taille. Fonction unique de dessin, generique par element.
+// ---------- Prototype : disposition personnalisable, positionnement absolu (X, Y) ----------
+// Chaque element est ancre par son coin superieur gauche (x, y), exprime sur l'ecran de reference
+// 144x168 et mis a l'echelle via DX()/DY() (deja utilisees ailleurs dans ce fichier, pour la page
+// "data"). La hauteur n'est plus un choix libre : elle est propre a chaque element (et a son style),
+// mesuree une fois pour toutes (slot_natural_h) ; seule la position (x, y) se choisit. C'est la page
+// de reglages (cote telephone) qui verifie qu'un element ne chevauche pas un autre et ne depasse pas
+// l'ecran avant d'enregistrer ; la montre se contente de dessiner aux coordonnees recues.
 typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY,
   SLOT_SUN, SLOT_FETE, SLOT_MOLAD, SLOT_ROSHCHODESH, SLOT_PARACHA, SLOT_WEATHER_NOW,
   SLOT_STEPS, SLOT_SLEEP, SLOT_CALORIES, SLOT_DISTANCE, SLOT_ACTIVE_MIN, SLOT_HEARTRATE,
   SLOT_MOON, SLOT_BLUETOOTH, SLOT_HORAIRES, SLOT_FORECAST7 } SlotItem;
-typedef enum { SZ_S, SZ_M, SZ_L } SlotSize;
-typedef struct { SlotItem item; SlotSize size; int style; } SlotCfg;
+typedef struct { SlotItem item; int x; int y; int style; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
 #define MAX_SLOTS 10
 static SlotCfg s_slots[MAX_SLOTS] = {
-  { SLOT_GDATE,     SZ_S, 0 },
-  { SLOT_CLOCK,     SZ_L, 0 },
-  { SLOT_FORECAST7, SZ_L, 0 },   // en pratique a besoin de "grande" (icone + 2 lignes de temperature), pas "moyenne"
-  { SLOT_HORAIRES,  SZ_M, 1 },   // style 1 : 7 colonnes chronologiques
+  { SLOT_HDATE,     2,   2, 0 },
+  { SLOT_CLOCK,     2,  30, 0 },
+  { SLOT_FORECAST7, 2,  98, 0 },
+  { SLOT_BATTERY,   2, 145, 0 },
 };
 static int s_nslots = 4;
+
+// Hauteur propre a chaque element (coin superieur gauche a coin inferieur), sur l'ecran de reference
+// 144x168 -- A VERIFIER/AJUSTER au fur et a mesure avec l'outil de rendu (valeurs de depart reprises
+// des mesures prises pendant le prototype en bandes empilees : non re-verifiees une a une ici).
+static int slot_natural_h(SlotItem item, int style) {
+  switch (item) {
+    case SLOT_CLOCK: return 65;
+    case SLOT_HDATE: return 26;
+    case SLOT_GDATE: return 20;
+    case SLOT_BATTERY: return 20;
+    case SLOT_SUN: return 20;
+    case SLOT_FETE: return 26;
+    case SLOT_MOLAD: return 26;
+    case SLOT_ROSHCHODESH: return 26;
+    case SLOT_PARACHA: return 20;
+    case SLOT_WEATHER_NOW: return 26;
+    case SLOT_STEPS: case SLOT_SLEEP: case SLOT_CALORIES: case SLOT_DISTANCE:
+    case SLOT_ACTIVE_MIN: case SLOT_HEARTRATE: return 20;
+    case SLOT_MOON: return 20;
+    case SLOT_BLUETOOTH: return 16;
+    case SLOT_HORAIRES: return style == 1 ? 39 : 26;
+    case SLOT_FORECAST7: return 65;
+    default: return 20;
+  }
+}
 
 // Code texte <-> element, pour (de)serialiser la disposition envoyee par le telephone (cle SLOTS).
 static SlotItem slot_item_from_code(const char *s) {
@@ -2125,9 +2154,10 @@ static SlotItem slot_item_from_code(const char *s) {
   return SLOT_NONE;
 }
 
-// Lit une disposition "CODE:TAILLE:STYLE,CODE:TAILLE:STYLE,..." (ex: "GDATE:S:0,CLOCK:L:0")
-// envoyee par la page de reglages, et remplace s_slots/s_nslots. Ignore ce qu'elle ne reconnait
-// pas (compat future) ; si rien n'est reconnu, la disposition de test ci-dessus reste en place.
+// Lit une disposition "CODE:X:Y:STYLE,CODE:X:Y:STYLE,..." (ex: "HDATE:2:2:0,CLOCK:2:30:0"), x/y en
+// pixels sur l'ecran de reference 144x168 (coin superieur gauche de l'element). Envoyee par la page
+// de reglages, remplace s_slots/s_nslots. Ignore ce qu'elle ne reconnait pas (compat future) ; si rien
+// n'est reconnu, la disposition de test ci-dessus reste en place.
 static void parse_slots(const char *str) {
   if (!str || !str[0]) return;
   static char buf[220];
@@ -2141,12 +2171,15 @@ static void parse_slots(const char *str) {
     if (c1) {
       *c1 = 0;
       char *c2 = strchr(c1 + 1, ':');
-      char szc = c1[1];
-      int style = c2 ? atoi(c2 + 1) : 0;
+      char *c3 = c2 ? strchr(c2 + 1, ':') : NULL;
+      int sx = atoi(c1 + 1);
+      int sy = c2 ? atoi(c2 + 1) : 0;
+      int style = c3 ? atoi(c3 + 1) : 0;
       SlotItem it = slot_item_from_code(p);
       if (it != SLOT_NONE) {
         s_slots[n].item = it;
-        s_slots[n].size = szc == 'L' ? SZ_L : szc == 'M' ? SZ_M : SZ_S;
+        s_slots[n].x = sx;
+        s_slots[n].y = sy;
         s_slots[n].style = style;
         n++;
       }
@@ -2156,10 +2189,17 @@ static void parse_slots(const char *str) {
   if (n > 0) s_nslots = n;
 }
 
-static int slot_h(SlotSize sz) { return sz == SZ_S ? 20 : sz == SZ_M ? 30 : 60; }
+static int slot_h(int cells) { return cells * cell_h_px(); }
 
-static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h) {
-  const int W = s_g.W;
+// x et y sont deja mis a l'echelle de l'ecran reel (DX()/DY() appliques par l'appelant). h vient de
+// slot_natural_h, mis a l'echelle lui aussi. W = largeur disponible a partir de x (pas encore de
+// decoupage en colonnes : chaque element s'etend de x jusqu'au bord droit).
+// NOTE : FETE, MOLAD, ROSHCHODESH et WEATHER_NOW reutilisent des fonctions de dessin partagees avec
+// l'ancien ecran plein (sec_fete, draw_molad, draw_rosh_chodesh, sec_meteo) qui dessinent toujours
+// depuis le bord gauche : pour ces 4 elements, x est pour l'instant ignore (comme si x = 0). A adapter
+// si on veut vraiment les decaler horizontalement.
+static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y, int h) {
+  const int W = s_g.W - x;
   switch (item) {
     case SLOT_HORAIRES:
       if (style == 0) {   // liste verticale : une ligne par horaire restant de la journee
@@ -2175,13 +2215,13 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
           bool past = today->ev[i].mins <= s_g.nowm;
           GColor tc = past ? C_DIM : C_TEXT;
           if (i == next_i) { graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorDukeBlue, GColorDarkGray));
-            graphics_fill_rect(ctx, GRect(0, ry2, W, row_h), 2, GCornersAll); }
+            graphics_fill_rect(ctx, GRect(x, ry2, W, row_h), 2, GCornersAll); }
           graphics_context_set_fill_color(ctx, today->ev[i].color);
-          graphics_fill_circle(ctx, GPoint(6, ry2 + row_h / 2), 3);
+          graphics_fill_circle(ctx, GPoint(x + 6, ry2 + row_h / 2), 3);
           text_l(ctx, zman_text(today->ev[i].zid, s_he), s_g.fn, s_g.hef,
-                 GRect(12, ry2 + (row_h - s_g.fh) / 2, W - 60, s_g.fh + 4), GTextAlignmentLeft, tc);
+                 GRect(x + 12, ry2 + (row_h - s_g.fh) / 2, W - 60, s_g.fh + 4), GTextAlignmentLeft, tc);
           fmt_hm(b, sizeof b, today->ev[i].mins);
-          text(ctx, b, s_g.fn, GRect(0, ry2 + (row_h - s_g.fh) / 2, W - 4, s_g.fh + 4), GTextAlignmentRight, tc);
+          text(ctx, b, s_g.fn, GRect(x, ry2 + (row_h - s_g.fh) / 2, W - 4, s_g.fh + 4), GTextAlignmentRight, tc);
         }
       } else {   // 7 colonnes chronologiques (meme rendu que l'ecran "data")
         const ZmLite *z = s_g.z;
@@ -2190,7 +2230,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
         static const unsigned char MD[7] = {1, 1, 2, 1, 2, 1, 1};
         for (int i = 0; i < 7; i++) { m[i] = ZL_VALID(v[i]) ? zm_rnd(v[i], MD[i]) : -1;
           if (m[i] > s_g.nowm && (nx < 0 || m[i] < m[nx])) nx = i; }
-        const int cw = W / 7, ox = 0;
+        const int cw = W / 7, ox = x;
         for (int c = 0; c < 7; c++) {
           const int i = DV_ORD[c], cx = ox + c * cw + cw / 2;
           const bool hot = i == nx;
@@ -2204,10 +2244,10 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       }
       break;
     case SLOT_FORECAST7: {
-      const int cw = W / 7;
+      const int cw = W / 7, ox = x;
       const int off = s_fc.rd > 0 ? s_g.today_rd - s_fc.rd : 99;
       for (int c = 0; c < 7; c++) {
-        const int cx = c * cw + cw / 2, dd = 6 - c, idx = off + dd;
+        const int cx = ox + c * cw + cw / 2, dd = 6 - c, idx = off + dd;
         dv_tiny(ctx, dd == 0 ? &DV_HAYOM : &DV_DAY[rd_weekday(s_g.today_rd + dd)], cx - cw / 2, y + 1,
                 cw, dd == 0 ? C_GOLD : C_LBL, 1);
         static char b3[4];
@@ -2222,42 +2262,42 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
     case SLOT_HDATE: {
       static char b[48];
       heb_date_string(s_g.hd, s_he, b, sizeof b);
-      text_l(ctx, b, s_g.fn, s_g.hef, GRect(2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
+      text_l(ctx, b, s_g.fn, s_g.hef, GRect(x + 2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
              GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_GDATE: {
       static char b[24];
       snprintf(b, sizeof b, "%s %d %s", DOW3[lt.tm_wday % 7], lt.tm_mday, MON3[lt.tm_mon % 12]);
-      text(ctx, b, s_g.fn, GRect(2, y + (h - s_g.fh) / 2, W - 4, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fn, GRect(x + 2, y + (h - s_g.fh) / 2, W - 4, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_CLOCK: {
       static char b[8];
       fmt_clock(b, sizeof b, lt.tm_hour, lt.tm_min);
-      text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, GRect(0, y + (h - 42) / 2, W, 48), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, GRect(x, y + (h - 42) / 2, W, 48), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_BATTERY:
-      draw_battery(ctx, (W - 20) / 2, y + (h - 9) / 2);
+      draw_battery(ctx, x + (W - 20) / 2, y + (h - 9) / 2);
       break;
     case SLOT_SUN: {   // lever/coucher simplifie : deux heures cote a cote
       static char b1[8], b2[8];
       time_or_dash(b1, sizeof b1, s_g.z->netz, 1);
       time_or_dash(b2, sizeof b2, s_g.z->shkia, 2);
-      draw_sun_icon(ctx, 2, y + (h - 13) / 2, true, C_BG);
-      text(ctx, b1, s_g.fn, GRect(24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
-      draw_sun_icon(ctx, W / 2 + 2, y + (h - 13) / 2, false, C_BG);
-      text(ctx, b2, s_g.fn, GRect(W / 2 + 24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
+      draw_sun_icon(ctx, x + 2, y + (h - 13) / 2, true, C_BG);
+      text(ctx, b1, s_g.fn, GRect(x + 24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
+      draw_sun_icon(ctx, x + W / 2 + 2, y + (h - 13) / 2, false, C_BG);
+      text(ctx, b2, s_g.fn, GRect(x + W / 2 + 24, y + (h - s_g.fh) / 2, W / 2 - 24, s_g.fh + 4), GTextAlignmentLeft, C_TEXT);
       break;
     }
     case SLOT_FETE:        s_g.ry[8] = y; s_g.ry[9] = y + h; sec_fete(ctx); break;
-    case SLOT_MOLAD:       s_g.ry[4] = y; s_g.ry[5] = y + h; draw_molad(ctx, s_g.ry, W, s_g.now, s_g.today_rd,
+    case SLOT_MOLAD:       s_g.ry[4] = y; s_g.ry[5] = y + h; draw_molad(ctx, s_g.ry, s_g.W, s_g.now, s_g.today_rd,
                               s_g.fn, s_g.fb, s_g.hef, s_g.fh, s_g.hh); break;
-    case SLOT_ROSHCHODESH:  s_g.ry[5] = y; s_g.ry[6] = y + h; draw_rosh_chodesh(ctx, s_g.ry, W, s_g.hd,
+    case SLOT_ROSHCHODESH:  s_g.ry[5] = y; s_g.ry[6] = y + h; draw_rosh_chodesh(ctx, s_g.ry, s_g.W, s_g.hd,
                               s_g.fn, s_g.fb, s_g.hef, s_g.fh, s_g.hh); break;
     case SLOT_PARACHA:
-      text_l(ctx, s_g.chag ? pnc : pn1, s_g.fn, s_g.hef, GRect(2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
+      text_l(ctx, s_g.chag ? pnc : pn1, s_g.fn, s_g.hef, GRect(x + 2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4),
              GTextAlignmentCenter, C_GOLD);
       break;
     case SLOT_WEATHER_NOW: s_g.ry[3] = y; s_g.ry[4] = y + h; sec_meteo(ctx); break;
@@ -2267,7 +2307,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricStepCount, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         steps = (int)health_service_sum_today(HealthMetricStepCount);
       if (steps < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d", steps);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_SLEEP: {
@@ -2276,7 +2316,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricSleepSeconds, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         slp = (int)(health_service_sum_today(HealthMetricSleepSeconds) / 60);
       if (slp < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%dh%02d", slp / 60, slp % 60);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_CALORIES: {
@@ -2285,7 +2325,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricActiveKCalories, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         kc = (int)health_service_sum_today(HealthMetricActiveKCalories);
       if (kc < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d kcal", kc);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_DISTANCE: {
@@ -2294,7 +2334,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricWalkedDistanceMeters, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         m = (int)health_service_sum_today(HealthMetricWalkedDistanceMeters);
       if (m < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d.%01d km", m / 1000, (m % 1000) / 100);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_ACTIVE_MIN: {
@@ -2303,7 +2343,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricActiveSeconds, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         sec = (int)health_service_sum_today(HealthMetricActiveSeconds);
       if (sec < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d min", sec / 60);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_HEARTRATE: {
@@ -2312,36 +2352,36 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int y, int h
       if (health_service_metric_accessible(HealthMetricHeartRateBPM, t0, t1) & HealthServiceAccessibilityMaskAvailable)
         bpm = (int)health_service_sum_today(HealthMetricHeartRateBPM);
       if (bpm < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d bpm", bpm);
-      text(ctx, b, s_g.fb, GRect(0, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
+      text(ctx, b, s_g.fb, GRect(x, y + (h - s_g.fh) / 2, W, s_g.fh + 4), GTextAlignmentCenter, C_TEXT);
       break;
     }
     case SLOT_MOON: {
       double jd = greg_to_rd(lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday) + 1721424.5
                   + (s_g.nowm - s_g.off) / 1440.0;
-      draw_moon(ctx, W / 2, y + h / 2, h / 2 - 2 < 10 ? h / 2 - 2 : 10, moon_phase(jd));
+      draw_moon(ctx, x + W / 2, y + h / 2, h / 2 - 2 < 10 ? h / 2 - 2 : 10, moon_phase(jd));
       break;
     }
     case SLOT_BLUETOOTH:
       graphics_context_set_fill_color(ctx, s_bt ? PBL_IF_COLOR_ELSE(GColorVividCerulean, GColorWhite)
                                                 : PBL_IF_COLOR_ELSE(GColorRed, GColorBlack));
-      graphics_fill_circle(ctx, GPoint(W / 2, y + h / 2), 4);
+      graphics_fill_circle(ctx, GPoint(x + W / 2, y + h / 2), 4);
       break;
     default: break;
   }
 }
 
-// Empile les bandes configurees depuis le haut de l'ecran (prototype : pas encore de persistance ni de reglages).
+// Dessine chaque element a sa position (x, y) propre, sans empilement : la position vient entierement
+// de s_slots (remplie par la page de reglages, qui a deja verifie qu'il n'y a pas de chevauchement).
 static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *today) {
   s_slot_today = today;
   dvw = s_g.W; dvh = s_g.H;
   graphics_context_set_fill_color(ctx, C_BG);
   graphics_fill_rect(ctx, GRect(0, 0, s_g.W, s_g.H), 0, GCornerNone);
-  int y = 2;
   for (int i = 0; i < s_nslots; i++) {
-    int h = slot_h(s_slots[i].size);
-    if (y + h > s_g.H) break;
-    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, y, h);
-    y += h;
+    int x = DX(s_slots[i].x), y = DY(s_slots[i].y);
+    int h = DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
+    if (x >= s_g.W || y + h > s_g.H) continue;   // filet de securite : la montre ignore ce qui ne rentre pas
+    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h);
   }
 }
 

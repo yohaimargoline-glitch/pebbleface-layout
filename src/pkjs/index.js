@@ -672,45 +672,54 @@ function pageMain(cur, C, S, plat, LO) {
   });
   // Prototype : disposition personnalisable (empilement libre, sans grille figee).
   // Catalogue limite a 3 elements pour cette premiere validation de bout en bout.
+  // Hauteur propre a chaque element (doit rester synchronisee avec slot_natural_h cote montre,
+  // src/c/main.c). Plus de "taille" a choisir : la hauteur suit le contenu, seul l'ordre (donc le Y)
+  // se choisit ici. x = 2 (petite marge) pour tous : le decoupage en colonnes viendra plus tard.
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique' },
-    { code: 'CLOCK', label: 'Horloge' },
-    { code: 'BATTERY', label: 'Batterie' }
+    { code: 'HDATE', label: 'Date hebraique', h: 26 },
+    { code: 'CLOCK', label: 'Horloge', h: 65 },
+    { code: 'BATTERY', label: 'Batterie', h: 20 }
   ];
-  var SZ_LABEL = { S: 'Petit', M: 'Moyen', L: 'Grand' };
+  function natH(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.h : 20; }
   function parseSlotsStr(str) {
     var out = [];
     (str || '').split(',').forEach(function (p) {
       var parts = p.split(':');
-      if (parts[0] && SZ_LABEL[parts[1]]) out.push({ code: parts[0], size: parts[1] });
+      if (parts[0] && natH(parts[0])) out.push({ code: parts[0] });
     });
     return out;
   }
   var slotsOrder = parseSlotsStr(cur.slots);
-  if (!slotsOrder.length) slotsOrder = [{ code: 'HDATE', size: 'S' }, { code: 'CLOCK', size: 'L' }, { code: 'BATTERY', size: 'S' }];
+  if (!slotsOrder.length) slotsOrder = [{ code: 'HDATE' }, { code: 'CLOCK' }, { code: 'BATTERY' }];
   function slotLabel(code) { var f = SLOTS_CAT.filter(function (c) { return c.code === code; })[0]; return f ? f.label : code; }
+  // Ecran cible : pour griser ce qui ne rentre plus (meme principe que convenu : jamais de choix invalide).
+  var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
+  var screenH = PLATFORM_H[plat] || 168;
   function renderSlots() {
     var html = '<div id="slotlist" style="margin:8px 0">';
+    var y = 2, total = 2;
+    slotsOrder.forEach(function (it) { total += natH(it.code); });
     slotsOrder.forEach(function (it, i) {
-      html += '<div style="display:flex;align-items:center;gap:6px;background:#1b2a55;border-radius:8px;padding:8px 10px;margin-bottom:6px">' +
-        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) + '</div>' +
-        '<select data-si="' + i + '" class="szsel" style="width:88px;padding:4px">' +
-        ['S', 'M', 'L'].map(function (s) { return '<option value="' + s + '"' + (s === it.size ? ' selected' : '') + '>' + SZ_LABEL[s] + '</option>'; }).join('') +
-        '</select>' +
+      var h = natH(it.code), fits = y + h <= screenH;
+      html += '<div style="display:flex;align-items:center;gap:6px;background:#1b2a55;border-radius:8px;padding:8px 10px;margin-bottom:6px' +
+        (fits ? '' : ';opacity:0.45') + '">' +
+        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) + (fits ? '' : ' <small style="color:#ff8080">(ne rentre plus)</small>') + '</div>' +
         '<button type="button" data-up="' + i + '" style="padding:6px 10px">&#9650;</button>' +
         '<button type="button" data-dn="' + i + '" style="padding:6px 10px">&#9660;</button>' +
         '<button type="button" data-rm="' + i + '" style="padding:6px 10px;color:#ff6666">&times;</button>' +
         '</div>';
+      y += h;
     });
     html += '</div>';
     var remaining = SLOTS_CAT.filter(function (c) { return !slotsOrder.some(function (it) { return it.code === c.code; }); });
     if (remaining.length) {
       html += '<select id="slotadd" style="margin-bottom:8px"><option value="">+ Ajouter un element</option>' +
-        remaining.map(function (c) { return '<option value="' + c.code + '">' + c.label + '</option>'; }).join('') + '</select>';
+        remaining.map(function (c) {
+          var wouldFit = total + c.h <= screenH;
+          return '<option value="' + c.code + '"' + (wouldFit ? '' : ' disabled') + '>' + c.label + (wouldFit ? '' : ' (ne rentre plus)') + '</option>';
+        }).join('') + '</select>';
     }
     $('slotbox').innerHTML = html;
-    var sels = $('slotbox').querySelectorAll('.szsel');
-    for (var si = 0; si < sels.length; si++) sels[si].onchange = function () { slotsOrder[parseInt(this.getAttribute('data-si'), 10)].size = this.value; };
     var ups = $('slotbox').querySelectorAll('[data-up]');
     for (var u = 0; u < ups.length; u++) ups[u].onclick = function () {
       var i = parseInt(this.getAttribute('data-up'), 10);
@@ -726,11 +735,11 @@ function pageMain(cur, C, S, plat, LO) {
       slotsOrder.splice(parseInt(this.getAttribute('data-rm'), 10), 1); renderSlots();
     };
     if ($('slotadd')) $('slotadd').onchange = function () {
-      if (this.value) { slotsOrder.push({ code: this.value, size: 'S' }); renderSlots(); }
+      if (this.value) { slotsOrder.push({ code: this.value }); renderSlots(); }
     };
   }
   h += '<h1 style="margin-top:26px">Disposition (prototype)</h1>' +
-       '<small>Petit = env. 20px, Moyen = env. 30px, Grand = env. 60px. Empilement libre, sans grille figee.</small>' +
+       '<small>La taille suit le contenu de chaque element ; seul l\'ordre se choisit ici (prochaine etape : toucher directement l\'endroit voulu).</small>' +
        '<div id="slotbox"></div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
   $('app').innerHTML = h;
@@ -768,7 +777,12 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    var slotsStr = slotsOrder.map(function (it) { return it.code + ':' + it.size + ':0'; }).join(',');
+    var sy = 2;
+    var slotsStr = slotsOrder.map(function (it) {
+      var s = it.code + ':2:' + sy + ':0';
+      sy += natH(it.code);
+      return s;
+    }).join(',');
     var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });
     var q = (location.search.match(/return_to=([^&]+)/) || [])[1];
