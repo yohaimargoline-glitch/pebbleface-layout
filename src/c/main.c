@@ -2189,8 +2189,6 @@ static void parse_slots(const char *str) {
   if (n > 0) s_nslots = n;
 }
 
-static int slot_h(int cells) { return cells * cell_h_px(); }
-
 // x et y sont deja mis a l'echelle de l'ecran reel (DX()/DY() appliques par l'appelant). h vient de
 // slot_natural_h, mis a l'echelle lui aussi. W = largeur disponible a partir de x (pas encore de
 // decoupage en colonnes : chaque element s'etend de x jusqu'au bord droit).
