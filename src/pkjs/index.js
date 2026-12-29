@@ -770,21 +770,18 @@ function pageMain(cur, C, S, plat, LO) {
         '<button type="button" data-act="ctrv" style="' + BTN + 'padding:6px 10px">Centrer V</button>' +
         '<button type="button" data-act="full" style="' + BTN + 'padding:6px 10px">Pleine largeur</button></div></div>';
   }
+  // Liste des elements : une case par element du catalogue (cochee = affiche). Toucher le nom ouvre ses options.
   function renderLayers() {
-    var html = items.map(function (it, i) {
-      return '<div data-act="sel" data-i="' + i + '" style="display:flex;align-items:center;gap:6px;background:' +
-        (i === sel ? '#2d3f7a' : '#1b2a55') + ';border-radius:8px;padding:6px 8px;margin-bottom:4px;cursor:pointer">' +
-        '<div style="flex:1;font-size:13px">' + slotLabel(it.code) +
-        (isBad(i) ? ' <small style="color:#ff8080">(hors ecran ou chevauche)</small>' : '') + '</div>' +
-        '<button type="button" data-act="up" data-i="' + i + '" style="padding:4px 8px">&#9650;</button>' +
-        '<button type="button" data-act="dn" data-i="' + i + '" style="padding:4px 8px">&#9660;</button>' +
-        '<button type="button" data-act="rm" data-i="' + i + '" style="padding:4px 8px;color:#ff6666">&times;</button></div>';
+    var html = SLOTS_CAT.map(function (c) {
+      var idx = -1;
+      items.forEach(function (it, j) { if (it.code === c.code) idx = j; });
+      var on = idx >= 0;
+      return '<div style="display:flex;align-items:center;gap:8px;background:' + (idx === sel ? '#2d3f7a' : '#1b2a55') +
+        ';border-radius:8px;padding:6px 8px;margin-bottom:4px">' +
+        '<input type="checkbox" data-act="toggle" data-code="' + c.code + '"' + (on ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">' +
+        '<div data-act="sel" data-i="' + idx + '" style="flex:1;font-size:13px;cursor:' + (on ? 'pointer' : 'default') + '">' + c.label +
+        (on && isBad(idx) ? ' <small style="color:#ff8080">(depasse ou chevauche)</small>' : '') + '</div></div>';
     }).join('');
-    var remaining = SLOTS_CAT.filter(function (c) { return !items.some(function (it) { return it.code === c.code; }); });
-    if (remaining.length) {
-      html += '<select id="slotadd" style="margin-top:4px"><option value="">+ Ajouter un element</option>' +
-        remaining.map(function (c) { return '<option value="' + c.code + '">' + c.label + '</option>'; }).join('') + '</select>';
-    }
     $('slotlayers').innerHTML = html;
   }
   function renderAll() {
@@ -821,21 +818,28 @@ function pageMain(cur, C, S, plat, LO) {
     });
     $('slotlayers').addEventListener('click', function (e) {
       var t = e.target;
-      while (t && t !== this && !t.getAttribute('data-act')) t = t.parentNode;
-      if (!t || t === this) return;
-      var i = +t.getAttribute('data-i'), act = t.getAttribute('data-act');
-      if (act === 'sel') sel = i;
-      else if (act === 'up' && i > 0) { var a = items[i]; items[i] = items[i - 1]; items[i - 1] = a; sel = i - 1; }
-      else if (act === 'dn' && i < items.length - 1) { var b = items[i]; items[i] = items[i + 1]; items[i + 1] = b; sel = i + 1; }
-      else if (act === 'rm') { items.splice(i, 1); sel = items.length ? Math.min(sel, items.length - 1) : -1; }
-      renderAll();
+      if (t.getAttribute('data-act') !== 'sel') return;
+      var i = +t.getAttribute('data-i');
+      if (i >= 0) { sel = i; renderAll(); }
     });
     $('slotlayers').addEventListener('change', function (e) {
-      if (e.target.id !== 'slotadd' || !e.target.value) return;
-      var c = catOf(e.target.value), bottom = 2;
-      items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
-      items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0, outline: 0 });
-      sel = items.length - 1;
+      var t = e.target;
+      if (t.getAttribute('data-act') !== 'toggle') return;
+      var code = t.getAttribute('data-code');
+      if (t.checked) {
+        var c = catOf(code), bottom = 2;
+        items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
+        items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0, outline: 0 });
+        sel = items.length - 1;
+      } else {
+        var k = -1;
+        items.forEach(function (it, j) { if (it.code === code) k = j; });
+        if (k >= 0) {
+          items.splice(k, 1);
+          if (k < sel) sel--;
+          if (sel >= items.length) sel = items.length - 1;
+        }
+      }
       renderAll();
     });
   }
@@ -843,9 +847,10 @@ function pageMain(cur, C, S, plat, LO) {
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
        '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
-       '<canvas id="slotcv" style="display:block;border:1px solid #445;touch-action:manipulation;flex:0 0 auto"></canvas>' +
+       '<div style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">' +
+       '<canvas id="slotcv" style="display:block;border:1px solid #445;touch-action:manipulation"></canvas>' +
+       '<div id="slotlayers"></div></div>' +
        '<div id="slotpanel" style="flex:1 1 0;min-width:140px;max-width:420px"></div></div>' +
-       '<div id="slotlayers" style="margin:8px 0"></div>' +
        '<div id="slotwarn" style="color:#ff8080;font-size:13px"></div>' +
        '</div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
