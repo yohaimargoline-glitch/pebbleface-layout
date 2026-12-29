@@ -743,8 +743,10 @@ function pageMain(cur, C, S, plat, LO) {
     box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
       '<div style="font-size:13px;margin-bottom:6px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
       row('x', 'X') + row('y', 'Y') + row('w', 'W') + row('h', 'H') +
-      (catOf(it.code).outline ? '<div style="margin:6px 0"><label style="font-size:13px"><input type="checkbox" data-k="outline"' +
-        (it.outline ? ' checked' : '') + '> Contour (utile si le fond est clair)</label></div>' : '') +
+      (catOf(it.code).outline ? '<div style="margin:6px 0;font-size:13px">Contour : <select data-k="outline">' +
+        '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
+        '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
+        '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
       '<div style="margin-top:6px"><button type="button" data-act="ctrh" style="padding:4px 8px">Centrer H</button> ' +
       '<button type="button" data-act="ctrv" style="padding:4px 8px">Centrer V</button> ' +
       '<button type="button" data-act="full" style="padding:4px 8px">Pleine largeur</button></div></div>';
@@ -794,7 +796,6 @@ function pageMain(cur, C, S, plat, LO) {
     $('slotpanel').addEventListener('change', function (e) {
       var k = e.target.getAttribute('data-k');
       if (!k || sel < 0) return;
-      if (e.target.type === 'checkbox') { editSlot(function (it) { it[k] = e.target.checked ? 1 : 0; }); return; }
       var n = Math.round(Number(e.target.value));
       if (!isNaN(n)) editSlot(function (it) { it[k] = n; });
     });

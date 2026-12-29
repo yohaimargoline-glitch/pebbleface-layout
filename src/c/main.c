@@ -2093,6 +2093,7 @@ typedef enum { SLOT_NONE, SLOT_CLOCK, SLOT_HDATE, SLOT_GDATE, SLOT_BATTERY,
   SLOT_STEPS, SLOT_SLEEP, SLOT_CALORIES, SLOT_DISTANCE, SLOT_ACTIVE_MIN, SLOT_HEARTRATE,
   SLOT_MOON, SLOT_BLUETOOTH, SLOT_HORAIRES, SLOT_FORECAST7 } SlotItem;
 // w/h = 0 : taille par defaut (largeur jusqu'au bord droit, hauteur = slot_natural_h).
+// outline : 0 = aucun contour, 1 = contour noir, 2 = contour blanc.
 typedef struct { SlotItem item; int x; int y; int w; int h; int style; int outline; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
@@ -2269,7 +2270,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y
       GRect hr = GRect(x + 2, y + (h - s_g.hh) / 2, W - 4, s_g.hh + 4);
       // Contour : meme texte en police plus grande, couleur du contour, pose dessous. Seulement si la
       // police choisie est la petite (14) ; avec la grande (16) il n'y a rien de plus grand a poser.
-      if (outline && s_g.hef != s_font_he16) text_l(ctx, b, s_g.fn, s_font_he16, hr, GTextAlignmentCenter, C_BG);
+      if (outline && s_g.hef != s_font_he16) text_l(ctx, b, s_g.fn, s_font_he16, hr, GTextAlignmentCenter, outline == 2 ? GColorWhite : GColorBlack);
       text_l(ctx, b, s_g.fn, s_g.hef, hr, GTextAlignmentCenter, C_TEXT);
       break;
     }
@@ -2284,7 +2285,7 @@ static void draw_slot_item(GContext *ctx, SlotItem item, int style, int x, int y
       fmt_clock(b, sizeof b, lt.tm_hour, lt.tm_min);
       GRect cr = GRect(x, y + (h - 42) / 2, W, 48);
       // Contour : chiffres en police plus grande, couleur du contour, poses dessous ; le texte normal par-dessus.
-      if (outline) text(ctx, b, FONT_KEY_LECO_42_NUMBERS, cr, GTextAlignmentCenter, C_BG);
+      if (outline) text(ctx, b, FONT_KEY_LECO_42_NUMBERS, cr, GTextAlignmentCenter, outline == 2 ? GColorWhite : GColorBlack);
       text(ctx, b, FONT_KEY_LECO_36_BOLD_NUMBERS, cr, GTextAlignmentCenter, C_TEXT);
       break;
     }
