@@ -21,7 +21,8 @@
 #define PK_WCODE    9
 #define PK_WTIME    10
 #define PK_ZTZ      22   // decalage de la ville choisie (minutes)
-#define PK_SLOTS    23   // disposition personnalisable (chaine "CODE:X:Y:W:H:STYLE,...", 220 car. max)
+#define PK_NSLOTS   24   // disposition personnalisable : nombre d'elements (0 = affichage classique)
+#define PK_SLOTS0   25   // puis les elements, 16 par cle (10 octets chacun) : cles 25 et 26
 static int s_ztz = NO_ZONE;       // decalage de la ville choisie (minutes), envoye par le telephone : toute l'heure suit la ville
 static bool s_ztzset = false;
 static int eff_off(time_t now);
@@ -1495,9 +1496,21 @@ static int dv_ts(GContext *ctx, const char *s, int x, int y, bool draw, GColor c
   return w;
 }
 // texte (police 14 / 16) dans une zone de 12 pixels de haut (base)
+static int s_slot_font = 0;   /* override police 0=auto 1=14 2=14b 3=18 */
+static const char *slot_latin_font(void) {
+  if (s_slot_font == 0) return s_g.fn;
+  if (s_slot_font == 1) return FONT_KEY_GOTHIC_14;
+  if (s_slot_font == 2) return FONT_KEY_GOTHIC_14_BOLD;
+  return FONT_KEY_GOTHIC_18;
+}
+static GFont slot_he_font(void) {
+  if (s_slot_font == 0) return s_g.hef;
+  if (s_slot_font == 1) return s_font_he14;
+  return s_font_he16;
+}
 static void dv_lab(GContext *ctx, const char *s, int x, int y, int w, GTextAlignment al, GColor c) {
   const int hh = s_g.hh;
-  text_l(ctx, s, s_g.fn, s_g.hef, GRect(DX(x), DY(y) + (DY(12) - hh) / 2 - 2, DX(w), hh + 4), al, c);
+  text_l(ctx, s, slot_latin_font(), slot_he_font(), GRect(DX(x), DY(y) + (DY(12) - hh) / 2 - 2, DX(w), hh + 4), al, c);
 }
 static void dv_rect(GContext *ctx, int x, int y, int w, int h, GColor c) {
   int rw = DX(w), rh = DY(h);
@@ -2095,17 +2108,15 @@ typedef enum {
 } SlotItem;
 // w/h = 0 : taille par defaut (largeur jusqu'au bord droit, hauteur = slot_natural_h).
 // outline : 0 = aucun contour, 1 = contour noir, 2 = contour blanc.
-typedef struct { unsigned char item; unsigned char outline; unsigned short style; short x, y, w, h; } SlotCfg;
+// 10 octets, meme format que le message du telephone (packSlots dans index.js) et que la memoire persistante.
+typedef struct { uint8_t item, outline; uint16_t style; int16_t x, y; uint8_t w, h; } SlotCfg;
+_Static_assert(sizeof(SlotCfg) == 10, "format SlotCfg");
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
-#define MAX_SLOTS 16
-static SlotCfg s_slots[MAX_SLOTS] = {
-  { SLOT_HDATE,     2,   2, 0, 0, 0, 0 },
-  { SLOT_CLOCK,     2,  30, 0, 0, 0, 0 },
-  { SLOT_FORECAST7, 2,  98, 0, 0, 0, 0 },
-  { SLOT_BATTERY,   2, 145, 0, 0, 0, 0 },
-};
-static int s_nslots = 4;
+#define MAX_SLOTS 32
+#define SLOT_CHUNK 16   // par message (boite de reception 192 octets) et par cle persistante (256 max)
+static SlotCfg s_slots[MAX_SLOTS];
+static int s_nslots = 0;
 
 // Hauteur propre a chaque element (coin superieur gauche a coin inferieur), sur l'ecran de reference
 // 144x168 -- A VERIFIER/AJUSTER au fur et a mesure avec l'outil de rendu (valeurs de depart reprises
@@ -2157,60 +2168,32 @@ static int slot_natural_w(SlotItem item, int style) {
     default: return 40;
   }
 }
-static SlotItem slot_item_from_code(const char *s) {
-  if (!strcmp(s, "HDATE")) return SLOT_HDATE;
-  if (!strcmp(s, "GDATE")) return SLOT_GDATE;
-  if (!strcmp(s, "CLOCK")) return SLOT_CLOCK;
-  if (!strcmp(s, "SUN")) return SLOT_SUN;
-  if (!strcmp(s, "MID")) return SLOT_MID;
-  if (!strcmp(s, "FETE")) return SLOT_FETE;
-  if (!strcmp(s, "BATTERY")) return SLOT_BATTERY;
-  if (!strcmp(s, "CITY")) return SLOT_CITY;
-  if (!strcmp(s, "TEMP")) return SLOT_TEMP;
-  if (!strcmp(s, "PARACHA")) return SLOT_PARACHA;
-  if (!strcmp(s, "HORAIRES")) return SLOT_HORAIRES;
-  if (!strcmp(s, "FORECAST7")) return SLOT_FORECAST7;
-  if (!strcmp(s, "MOLAD")) return SLOT_MOLAD;
-  if (!strcmp(s, "ROSH")) return SLOT_ROSH;
-  if (!strcmp(s, "BT")) return SLOT_BT;
-  return SLOT_NONE;
-}
-static char s_pbuf[220];   // tampon partage : lecture persistante et message du telephone
-static void parse_slots_inplace(char *buf) {
-  int n = 0;
-  char *p = buf;
-  while (p && *p && n < MAX_SLOTS) {
-    char *comma = strchr(p, ',');
-    if (comma) *comma = 0;
-    char *f[7] = { 0, 0, 0, 0, 0, 0, 0 };
-    int nf = 0;
-    char *q = p;
-    while (q && nf < 7) {
-      f[nf++] = q;
-      char *c = strchr(q, ':');
-      if (c) { *c = 0; q = c + 1; } else q = NULL;
-    }
-    if (nf == 7) {
-      SlotItem it = slot_item_from_code(f[0]);
-      if (it != SLOT_NONE) {
-        s_slots[n].item = it;
-        s_slots[n].x = atoi(f[1]);
-        s_slots[n].y = atoi(f[2]);
-        s_slots[n].w = atoi(f[3]);
-        s_slots[n].h = atoi(f[4]);
-        s_slots[n].style = atoi(f[5]);
-        s_slots[n].outline = atoi(f[6]);
-        n++;
-      }
-    }
-    p = comma ? comma + 1 : NULL;
+static void slots_save(void) {
+  persist_write_int(PK_NSLOTS, s_nslots);
+  for (int i = 0; i < s_nslots; i += SLOT_CHUNK) {
+    const int n = s_nslots - i < SLOT_CHUNK ? s_nslots - i : SLOT_CHUNK;
+    persist_write_data(PK_SLOTS0 + i / SLOT_CHUNK, &s_slots[i], n * sizeof(SlotCfg));
   }
-  if (n > 0) s_nslots = n;
 }
-static void parse_slots_str(const char *str) {
-  if (!str || !str[0]) return;
-  strncpy(s_pbuf, str, sizeof s_pbuf - 1); s_pbuf[sizeof s_pbuf - 1] = 0;
-  parse_slots_inplace(s_pbuf);
+static void slots_load(void) {
+  int n = persist_read_int(PK_NSLOTS);
+  if (n < 0 || n > MAX_SLOTS) n = 0;
+  for (int i = 0; i < n; i += SLOT_CHUNK) {
+    const int c = n - i < SLOT_CHUNK ? n - i : SLOT_CHUNK;
+    persist_read_data(PK_SLOTS0 + i / SLOT_CHUNK, &s_slots[i], c * sizeof(SlotCfg));
+  }
+  s_nslots = n;
+}
+// Message du telephone : [premier indice, total, elements...]. La disposition s'applique au dernier paquet.
+static bool slots_receive(const uint8_t *d, int len) {
+  if (len < 2) return false;
+  const int start = d[0], total = d[1], n = (len - 2) / (int)sizeof(SlotCfg);
+  if (total > MAX_SLOTS || start + n > total) return false;
+  memcpy(&s_slots[start], d + 2, n * sizeof(SlotCfg));
+  if (start + n < total) return false;
+  s_nslots = total;
+  slots_save();
+  return true;
 }
 
 // x et y sont deja mis a l'echelle de l'ecran reel (DX()/DY() appliques par l'appelant). h vient de
@@ -2221,18 +2204,6 @@ static void parse_slots_str(const char *str) {
 // depuis le bord gauche : pour ces 4 elements, x est pour l'instant ignore (comme si x = 0). A adapter
 // si on veut vraiment les decaler horizontalement.
 /* ---- Nouveaux helpers pour les slots ---- */
-static int s_slot_font = 0;   /* override police 0=auto 1=14 2=14b 3=18 */
-static const char *slot_latin_font(void) {
-  if (s_slot_font == 0) return s_g.fn;
-  if (s_slot_font == 1) return FONT_KEY_GOTHIC_14;
-  if (s_slot_font == 2) return FONT_KEY_GOTHIC_14_BOLD;
-  return FONT_KEY_GOTHIC_18;
-}
-static GFont slot_he_font(void) {
-  if (s_slot_font == 0) return s_g.hef;
-  if (s_slot_font == 1) return s_font_he14;
-  return s_font_he16;
-}
 #if defined(PBL_COLOR)
 static const GColor SLOT_PAL[12] = {
   GColorWhite, GColorChromeYellow, GColorOrange, GColorVividViolet,
@@ -2639,11 +2610,11 @@ static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *
   graphics_context_set_fill_color(ctx, C_BG);
   graphics_fill_rect(ctx, GRect(0, 0, s_g.W, s_g.H), 0, GCornerNone);
   for (int i = 0; i < s_nslots; i++) {
-    int x = DX(s_slots[i].x), y = DY(s_slots[i].y);
-    int h = s_slots[i].h > 0 ? DY(s_slots[i].h) : DY(slot_natural_h(s_slots[i].item, s_slots[i].style));
-    int w = s_slots[i].w > 0 ? DX(s_slots[i].w) : s_g.W - x;
-    if (x >= s_g.W || y >= s_g.H || x + w <= 0 || y + h <= 0) continue;   // entierement hors ecran : rien a dessiner ; un depassement partiel est dessine et coupe par l'ecran
-    draw_slot_item(ctx, s_slots[i].item, s_slots[i].style, x, y, h, w, s_slots[i].outline);
+    const SlotCfg *c = &s_slots[i];
+    const int w = c->w ? c->w : slot_natural_w(c->item, c->style);
+    const int h = c->h ? c->h : slot_natural_h(c->item, c->style);
+    if (c->x >= 144 || c->y >= 168 || c->x + w <= 0 || c->y + h <= 0) continue;   // entierement hors ecran ; un depassement partiel est coupe par l'ecran
+    draw_slot_item(ctx, c->item, c->style, c->x, c->y, h, w, c->outline);
   }
 }
 
@@ -3059,9 +3030,7 @@ static void inbox_handler(DictionaryIterator *it, void *ctx) {
     persist_write_data(PK_CELLCOL, s_cc, 40);
   }
   if ((t = dict_find(it, MESSAGE_KEY_SLOTS))) {
-    persist_write_string(PK_SLOTS, t->value->cstring);
-    parse_slots_str(t->value->cstring);
-    s_slot_test = s_nslots > 0;
+    if (slots_receive(t->value->data, t->length)) s_slot_test = s_nslots > 0;
   }
   if ((t = dict_find(it, MESSAGE_KEY_BIGZ))) {
     s_bigz = t->value->int32 == 1;
@@ -3110,11 +3079,7 @@ static void load_settings(void) {
   if (persist_exists(PK_FC)) persist_read_data(PK_FC, &s_fc, sizeof s_fc);
   if (persist_exists(PK_LBL)) { s_lblpos = persist_read_int(PK_LBL); if (s_lblpos < 0 || s_lblpos > 2) s_lblpos = 0; }
   if (persist_exists(PK_CELLCOL)) persist_read_data(PK_CELLCOL, s_cc, 40);
-  if (persist_exists(PK_SLOTS)) {
-    persist_read_string(PK_SLOTS, s_pbuf, sizeof s_pbuf);
-    parse_slots_inplace(s_pbuf);
-    s_slot_test = s_nslots > 0;
-  }
+  if (persist_exists(PK_NSLOTS)) { slots_load(); s_slot_test = s_nslots > 0; }
   if (persist_exists(PK_BIGZ)) s_bigz = persist_read_int(PK_BIGZ) == 1;
   if (persist_exists(PK_CITY)) persist_read_string(PK_CITY, s_city, sizeof s_city);
   if (persist_exists(PK_WTIME)) {

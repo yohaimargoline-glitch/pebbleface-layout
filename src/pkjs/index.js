@@ -674,36 +674,55 @@ function pageMain(cur, C, S, plat, LO) {
   // est place par X, Y (coin superieur gauche) et dimensionne par W, H, en pixels de reference
   // (memes unites que la montre, qui les met a l'echelle via DX()/DY()).
   // Catalogue limite a 3 elements pour cette premiere validation.
-  // Catalogue : taille par defaut (w, h) reprise de disposition-deep1 ; vars = nombre de variantes (approximatif,
-  // a verifier sur la montre) ; outline = contour possible.
+  // Catalogue. Variantes et tailles recopiees de main.c (draw_*_v, slot_natural_w/h) : a garder identiques.
+  // w/h : une valeur, ou une liste par variante (la derniere vaut pour les suivantes).
+  // font : la police agit sur cet element ; col : variantes ou la couleur agit (true = toutes).
+  var ZMANIM = ['Alot', 'Netz', 'Shema MA', 'Shema Gra', 'Tefila', 'Chatzot', 'Mincha', 'Plag', 'Shkia', 'Tzeit', 'Allumage', 'Havdala', 'Tefilin'];
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', w: 144, h: 24, sample: 'תשפ״ו', vars: 5, outline: true },
-    { code: 'CLOCK', label: 'Horloge', w: 144, h: 48, sample: '10:59', vars: 1, outline: true },
-    { code: 'SUN', label: 'Lever/Coucher', w: 52, h: 24, sample: 'Lever 06:45', vars: 2 },
-    { code: 'MID', label: 'Pas/Sommeil', w: 44, h: 28, sample: 'Pas 8000', vars: 3 },
-    { code: 'FETE', label: 'Prochaine fete', w: 48, h: 26, sample: 'Fete', vars: 3 },
-    { code: 'BATTERY', label: 'Batterie', w: 20, h: 14, sample: 'Batterie 61 %', vars: 2 },
-    { code: 'FORECAST7', label: 'Previsions 7j', w: 144, h: 52, sample: 'Previsions', vars: 5 },
-    { code: 'GDATE', label: 'Date greg.', w: 36, h: 48, sample: '30', vars: 4 },
-    { code: 'CITY', label: 'Ville', w: 34, h: 20, sample: 'Netanya', vars: 1 },
-    { code: 'TEMP', label: 'Temperature', w: 25, h: 15, sample: '18°', vars: 4 },
-    { code: 'PARACHA', label: 'Paracha', w: 42, h: 20, sample: 'Paracha', vars: 1 },
-    { code: 'HORAIRES', label: '7 horaires', w: 140, h: 30, sample: '7 horaires', vars: 2 }
+    { code: 'HDATE', label: 'Date hebraique', w: [144, 40, 70, 55, 45], h: [24], sample: 'תשפ״ו', outline: true, font: true, col: true,
+      v: ['Complete', 'Jour', 'Mois', 'Annee', 'Jour de semaine'] },
+    { code: 'CLOCK', label: 'Horloge', w: [144], h: [48], sample: '10:59', outline: true, col: [1, 2],
+      v: ['Grands chiffres (decor meteo)', 'Police LECO', 'Chiffres pleins'] },
+    { code: 'GDATE', label: 'Date gregorienne', w: [36], h: [48, 20, 28, 24], sample: '30', col: true,
+      v: ['Complete', 'Jour de semaine', 'Numero', 'Mois'] },
+    { code: 'SUN', label: 'Lever / Coucher', w: [52], h: [24, 14], sample: '06:39', col: true, v: ['Les deux', 'Lever', 'Coucher'] },
+    { code: 'MID', label: 'Pas / Sommeil', w: [44], h: [28, 14, 20], sample: 'Pas 8000', v: ['Les deux', 'Pas', 'Sommeil'] },
+    { code: 'FETE', label: 'Prochaine fete', w: [48, 48, 144], h: [26, 22, 14], sample: 'Fete', font: true,
+      v: ['Avec jauge', 'Sans jauge', 'Ligne complete'] },
+    { code: 'BATTERY', label: 'Batterie', w: [20, 16, 20], h: [14], sample: '61', col: [1, 2], v: ['Icone', 'Nombre', 'Eclair'] },
+    { code: 'CITY', label: 'Ville', w: [34], h: [20], sample: 'Netanya', v: ['Nom'] },
+    { code: 'TEMP', label: 'Temperature', w: [25, 20, 44, 20], h: [15], sample: '18°', col: [0, 1, 2],
+      v: ['Avec degre', 'Sans degre', 'Icone + temperature', 'Icone seule'] },
+    { code: 'PARACHA', label: 'Paracha', w: [42], h: [20], sample: 'Paracha', font: true, col: true, v: ['Principale', 'Ligne du bas', 'Fete'] },
+    { code: 'HORAIRES', label: 'Horaires', w: [140, 40], h: [30], sample: '7 horaires', font: true,
+      col: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], v: ['Grille de 7'].concat(ZMANIM) },
+    { code: 'FORECAST7', label: 'Previsions 7 jours', w: [144], h: [52, 16], sample: 'Previsions', col: [0, 1],
+      v: ['Complet', 'Maximales', 'Minimales', 'Icones', 'Jours'] },
+    { code: 'MOLAD', label: 'Molad', w: [144], h: [16], sample: 'Molad', font: true, col: true, v: ['Ligne'] },
+    { code: 'ROSH', label: 'Roch Hodech', w: [144, 100], h: [16], sample: 'Roch Hodech', font: true, col: true, v: ['Titre + dates', 'Dates'] },
+    { code: 'BT', label: 'Bluetooth', w: [10], h: [10], sample: '•', v: ['Point'] }
   ];
-  var MAX_ITEMS = 16;   // limite de la montre (MAX_SLOTS dans main.c)
-  // Police : 0 = police de la montre, 1..3 = Gothic 14, 14 gras, 18. Alignement : 0 gauche, 1 centre, 2 droite.
-  var FONTS = ['Par defaut', 'Gothic 14', 'Gothic 14 gras', 'Gothic 18'];
-  var ALIGNS = ['Gauche', 'Centre', 'Droite'];
-  function stOf(it, part) {   // lit un champ du style (bits : var 0-3, police 4-5, couleur 6-9, alignement 10-11)
+  var MAX_ITEMS = 32;   // limite de la montre (MAX_SLOTS dans main.c)
+  var FONTS = ['Par defaut', 'Petite', 'Moyenne', 'Grande'];
+  var COLORS = [['Par defaut', '#ffffff'], ['Blanc', '#ffffff'], ['Or', '#ffaa00'], ['Orange', '#ff5500'], ['Violet', '#aa00ff'],
+    ['Bleu', '#00aaff'], ['Aigue-marine', '#55ffaa'], ['Corail', '#ff5555'], ['Jaune', '#ffff00'], ['Rose pale', '#ffaaaa'],
+    ['Sable', '#ffaa55'], ['Vert clair', '#aaff00'], ['Lavande', '#5555aa']];
+  function nat(list, v) { return list[Math.min(v, list.length - 1)]; }
+  function hasCol(c, v) { return c.col === true || (!!c.col && c.col.indexOf(v) >= 0); }
+  function stOf(it, part) {   // lit un champ du style (bits : variante 0-3, police 4-5, couleur 6-9)
     var st = it.style || 0;
     if (part === 'var') return st & 15;
     if (part === 'font') return (st >> 4) & 3;
-    if (part === 'col') return (st >> 6) & 15;
-    return (st >> 10) & 3;
+    return (st >> 6) & 15;
   }
   function setSt(it, part, v) {
-    var sh = { var: 0, font: 4, col: 6, align: 10 }[part], mask = { var: 15, font: 3, col: 15, align: 3 }[part];
+    var c = catOf(it.code), old = stOf(it, 'var');
+    var sh = { var: 0, font: 4, col: 6 }[part], mask = { var: 15, font: 3, col: 15 }[part];
     it.style = ((it.style || 0) & ~(mask << sh)) | ((v & mask) << sh);
+    if (part === 'var') {   // la taille suit la variante, sauf si elle a ete reglee a la main
+      if (it.w === nat(c.w, old)) it.w = nat(c.w, v);
+      if (it.h === nat(c.h, old)) it.h = nat(c.h, v);
+    }
   }
   function catOf(code) { return SLOTS_CAT.filter(function (c) { return c.code === code; })[0] || null; }
   function slotLabel(code) { var f = catOf(code); return f ? f.label : code; }
@@ -721,7 +740,7 @@ function pageMain(cur, C, S, plat, LO) {
   var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
   var W_REF = 144;
   var screenH = PLATFORM_H[plat] || 168;
-  var SCALE = window.innerWidth >= 700 ? 2 : 1.5;   // zoom de l'apercu : 2 sur ordinateur, 1,5 sur telephone
+  var SCALE = window.innerWidth >= 700 ? 2 : window.innerWidth >= 400 ? 1.5 : 1.25;   // zoom de l'apercu : 2 sur ordinateur, 1,5 ou 1,25 sur telephone
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
     // Positions reprises du layout "data" (dv_hdate en y 1, zone heure y 43..98, batterie en x 110 y 73).
@@ -743,6 +762,7 @@ function pageMain(cur, C, S, plat, LO) {
     var cv = $('slotcv');
     cv.width = W_REF * SCALE; cv.height = screenH * SCALE;
     cv.style.width = (W_REF * SCALE) + 'px'; cv.style.height = (screenH * SCALE) + 'px';
+    $('slotleft').style.width = (W_REF * SCALE + 2) + 'px';   // la liste passe a la ligne au lieu de pousser les commandes hors de l'ecran
     var g = cv.getContext('2d');
     g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     g.fillStyle = '#000'; g.fillRect(0, 0, W_REF, screenH);
@@ -750,8 +770,9 @@ function pageMain(cur, C, S, plat, LO) {
     items.forEach(function (it, i) {
       g.fillStyle = isBad(i) ? '#5a1f1f' : '#1b2a55';
       g.fillRect(it.x, it.y, it.w, it.h);
-      g.fillStyle = '#ffffff';
-      g.fillText(sampleOf(it.code), it.x + 2, it.y + 2);
+      var cat = catOf(it.code), v = stOf(it, 'var');
+      g.fillStyle = hasCol(cat, v) ? COLORS[stOf(it, 'col')][1] : '#ffffff';
+      g.fillText(v ? cat.v[v] : cat.sample, it.x + 2, it.y + 2);
       g.strokeStyle = i === sel ? '#ffb300' : '#4a5a8a';
       g.strokeRect(it.x + 0.5, it.y + 0.5, it.w - 1, it.h - 1);
     });
@@ -763,19 +784,19 @@ function pageMain(cur, C, S, plat, LO) {
     var it = items[sel];
     // Boutons compacts : width:auto annule la largeur pleine ligne imposee par le style general des boutons.
     var BTN = 'display:inline-block;width:auto;margin:2px;';
-    function selectOf(label, part, n, names, prefix) {
+    function selectOf(label, part, names) {
       var cur = stOf(it, part), o = '';
-      for (var v = 0; v < n; v++) o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + (names ? names[v] : (prefix || 'Variante ') + v) + '</option>';
-      return '<label style="display:block;margin:3px 0">' + label + ' : <select data-st="' + part + '" style="font-size:14px;padding:3px">' + o + '</select></label>';
+      for (var v = 0; v < names.length; v++) o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + names[v] + '</option>';
+      return '<label style="display:block;margin:3px 0">' + label + ' : <select data-st="' + part + '" style="font-size:14px;padding:3px;max-width:100%">' + o + '</select></label>';
     }
     function field(key, label) {
       return '<label style="display:block;font-size:12px">' + label +
         '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="display:block;width:100%;font-size:15px;padding:5px;box-sizing:border-box;margin-top:2px"></label>';
     }
     function arrow(k, d, s) {
-      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="' + BTN + 'width:38px;height:38px;font-size:16px;padding:0">' + s + '</button>';
+      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" style="' + BTN + 'width:34px;height:36px;font-size:15px;padding:0">' + s + '</button>';
     }
-    var cross = '<div style="display:grid;grid-template-columns:38px 38px 38px;gap:4px;justify-content:center">' +
+    var cross = '<div style="display:grid;grid-template-columns:34px 34px 34px;gap:3px;justify-content:center">' +
       '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
       arrow('x', -1, '&#9664;') + '<span style="font-size:11px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
       '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
@@ -783,13 +804,13 @@ function pageMain(cur, C, S, plat, LO) {
       return '<button type="button" data-act="pas" data-v="' + s + '" style="' + BTN + 'padding:6px 10px;' +
         (s === STEP ? 'background:#ffb300;color:#000' : '') + '">' + s + ' px</button>';
     }).join('');
-    box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 10px">' +
+    box.innerHTML = '<div style="background:#1b2a55;border-radius:8px;padding:8px 6px;overflow:hidden">' +
       '<div style="font-size:13px;margin-bottom:4px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
-      '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">' +
         '<div>' + cross + '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:4px">' + steps + '</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:4px">' + steps + '</div>' +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+      '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px">' +
         field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') +
       '</div>' +
       (catOf(it.code).outline ? '<div style="margin:8px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;padding:4px">' +
@@ -797,10 +818,9 @@ function pageMain(cur, C, S, plat, LO) {
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
         '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
       '<div style="margin:8px 0 2px;font-size:13px">' +
-        selectOf('Variante', 'var', catOf(it.code).vars) +
-        selectOf('Police', 'font', FONTS.length, FONTS) +
-        selectOf('Couleur', 'col', 12, null, 'n°') +
-        selectOf('Alignement', 'align', 3, ALIGNS) + '</div>' +
+        (catOf(it.code).v.length > 1 ? selectOf('Variante', 'var', catOf(it.code).v) : '') +
+        (catOf(it.code).font ? selectOf('Police', 'font', FONTS) : '') +
+        (hasCol(catOf(it.code), stOf(it, 'var')) ? selectOf('Couleur', 'col', COLORS.map(function (c) { return c[0]; })) : '') + '</div>' +
       '<div style="margin-top:6px">' +
         '<button type="button" data-act="ctrh" style="' + BTN + 'padding:6px 10px">Centrer H</button>' +
         '<button type="button" data-act="ctrv" style="' + BTN + 'padding:6px 10px">Centrer V</button>' +
@@ -809,17 +829,31 @@ function pageMain(cur, C, S, plat, LO) {
   }
   // Liste des elements : une case par element du catalogue (cochee = affiche). Toucher le nom ouvre ses options.
   function renderLayers() {
-    var html = SLOTS_CAT.map(function (c) {
-      var idx = -1;
-      items.forEach(function (it, j) { if (it.code === c.code) idx = j; });
+    function row(c, idx, name, first) {
       var on = idx >= 0;
-      return '<div style="display:flex;align-items:center;gap:8px;background:' + (idx === sel ? '#2d3f7a' : '#1b2a55') +
+      return '<div style="display:flex;align-items:center;gap:8px;background:' + (on && idx === sel ? '#2d3f7a' : '#1b2a55') +
         ';border-radius:8px;padding:6px 8px;margin-bottom:4px">' +
-        '<input type="checkbox" data-act="toggle" data-code="' + c.code + '"' + (on ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">' +
-        '<div data-act="sel" data-i="' + idx + '" style="flex:1;font-size:13px;cursor:' + (on ? 'pointer' : 'default') + '">' + c.label +
-        (on && isBad(idx) ? ' <small style="color:#ff8080">(depasse ou chevauche)</small>' : '') + '</div></div>';
-    }).join('');
-    $('slotlayers').innerHTML = html;
+        '<input type="checkbox" data-act="toggle" data-code="' + c.code + '" data-i="' + idx + '"' + (on ? ' checked' : '') + ' style="width:18px;height:18px;margin:0">' +
+        '<div data-act="sel" data-i="' + idx + '" style="flex:1;font-size:13px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
+        (on && isBad(idx) ? ' <small style="color:#ff8080">(depasse ou chevauche)</small>' : '') + '</div>' +
+        (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" style="display:inline-block;width:auto;margin:0;padding:2px 10px">+</button>' : '') + '</div>';
+    }
+    $('slotlayers').innerHTML = SLOTS_CAT.map(function (c) {
+      var rows = '';
+      items.forEach(function (it, j) {
+        if (it.code !== c.code) return;
+        rows += row(c, j, c.label + (stOf(it, 'var') ? ' : ' + c.v[stOf(it, 'var')] : ''), !rows);
+      });
+      return rows || row(c, -1, c.label, false);
+    }).join('') + '<small>' + items.length + ' / ' + MAX_ITEMS + ' elements. Le bouton + ajoute un autre exemplaire.</small>';
+  }
+  function addItem(code) {
+    if (items.length >= MAX_ITEMS) return false;
+    var c = catOf(code), bottom = 0;
+    items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
+    items.push({ code: code, x: 0, y: Math.max(0, Math.min(bottom, screenH - nat(c.h, 0))), w: nat(c.w, 0), h: nat(c.h, 0), style: 0, outline: 0 });
+    sel = items.length - 1;
+    return true;
   }
   function renderAll() {
     drawCanvas(); renderPanel(); renderLayers();
@@ -845,7 +879,7 @@ function pageMain(cur, C, S, plat, LO) {
         else if (act === 'ctrh') it.x = Math.round((W_REF - it.w) / 2);
         else if (act === 'ctrv') it.y = Math.round((screenH - it.h) / 2);
         else if (act === 'full') { it.x = 0; it.w = W_REF; }
-        else if (act === 'auto') { var c = catOf(it.code); it.w = c.w; it.h = c.h; }
+        else if (act === 'auto') { var c = catOf(it.code); it.w = nat(c.w, stOf(it, 'var')); it.h = nat(c.h, stOf(it, 'var')); }
       });
     });
     $('slotpanel').addEventListener('change', function (e) {
@@ -857,29 +891,21 @@ function pageMain(cur, C, S, plat, LO) {
       if (!isNaN(n)) editSlot(function (it) { it[k] = n; });
     });
     $('slotlayers').addEventListener('click', function (e) {
-      var t = e.target;
-      if (t.getAttribute('data-act') !== 'sel') return;
+      var t = e.target, act = t.getAttribute('data-act');
+      if (act === 'add') { if (addItem(t.getAttribute('data-code'))) renderAll(); return; }
+      if (act !== 'sel') return;
       var i = +t.getAttribute('data-i');
       if (i >= 0) { sel = i; renderAll(); }
     });
     $('slotlayers').addEventListener('change', function (e) {
       var t = e.target;
       if (t.getAttribute('data-act') !== 'toggle') return;
-      var code = t.getAttribute('data-code');
-      if (t.checked) {
-        if (items.length >= MAX_ITEMS) { t.checked = false; return; }
-        var c = catOf(code), bottom = 2;
-        items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
-        items.push({ code: c.code, x: 2, y: bottom, w: c.w, h: c.h, style: 0, outline: 0 });
-        sel = items.length - 1;
-      } else {
-        var k = -1;
-        items.forEach(function (it, j) { if (it.code === code) k = j; });
-        if (k >= 0) {
-          items.splice(k, 1);
-          if (k < sel) sel--;
-          if (sel >= items.length) sel = items.length - 1;
-        }
+      if (t.checked) { if (!addItem(t.getAttribute('data-code'))) t.checked = false; }
+      else {
+        var k = +t.getAttribute('data-i');
+        items.splice(k, 1);
+        if (k < sel) sel--;
+        if (sel >= items.length) sel = items.length - 1;
       }
       renderAll();
     });
@@ -888,10 +914,10 @@ function pageMain(cur, C, S, plat, LO) {
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
        '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
-       '<div style="flex:0 0 auto;display:flex;flex-direction:column;gap:8px">' +
+       '<div id="slotleft" style="flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:8px">' +
        '<canvas id="slotcv" style="display:block;border:1px solid #445;touch-action:manipulation"></canvas>' +
        '<div id="slotlayers"></div></div>' +
-       '<div id="slotpanel" style="flex:1 1 0;min-width:140px;max-width:420px"></div></div>' +
+       '<div id="slotpanel" style="flex:1 1 0;min-width:0;max-width:420px"></div></div>' +
        '<div id="slotwarn" style="color:#ff8080;font-size:13px"></div>' +
        '</div>';
   h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
@@ -940,6 +966,26 @@ function pageMain(cur, C, S, plat, LO) {
     var r = q ? decodeURIComponent(q) : 'pebblejs://close#';
     location.href = r + encodeURIComponent(JSON.stringify(o));
   };
+}
+
+// Disposition -> octets pour la montre : paquets [premier indice, total, 16 elements de 10 octets au plus].
+// Ordre des codes = SlotItem dans main.c ; format d'un element = struct SlotCfg.
+function packSlots(str) {
+  var IDS = ['', 'HDATE', 'GDATE', 'CLOCK', 'SUN', 'MID', 'FETE', 'BATTERY', 'CITY', 'TEMP', 'PARACHA', 'HORAIRES', 'FORECAST7', 'MOLAD', 'ROSH', 'BT'];
+  function le(v) { return [v & 255, (v >> 8) & 255]; }
+  function byte(v) { return Math.max(0, Math.min(255, v | 0)); }
+  var recs = str.split(',').map(function (p) {
+    var f = p.split(':'), id = IDS.indexOf(f[0]);
+    if (f.length !== 7 || id < 1) return null;
+    return [id, byte(+f[6])].concat(le(+f[5]), le(+f[1]), le(+f[2]), [byte(+f[3]), byte(+f[4])]);
+  }).filter(function (r) { return r; }).slice(0, 32);
+  var out = [];
+  for (var i = 0; i === 0 || i < recs.length; i += 16) {
+    var m = [i, recs.length];
+    recs.slice(i, i + 16).forEach(function (r) { m = m.concat(r); });
+    out.push(m);
+  }
+  return out;
 }
 
 function configHtml() {
@@ -1079,9 +1125,9 @@ Pebble.addEventListener('webviewclosed', function (e) {
       for (var qi = 0; qi < 40; qi++) D.CELLCOL.push(parseInt(cc[qi], 10) || 0);
     } catch (err3) { D = null; }
   }
-  var E = o.slots ? { SLOTS: o.slots } : null;
+  var E = packSlots(o.slots || '');
   sendToWatch(A, function () { sendToWatch(B, function () { sendToWatch(C, function () {
-    function afterD() { if (E) sendToWatch(E, wxNow); else wxNow(); }
+    function afterD() { E.forEach(function (m, i) { sendToWatch({ SLOTS: m }, i === E.length - 1 ? wxNow : null); }); }
     if (D) sendToWatch(D, afterD); else afterD();
   }); }); });
   if (o.mode === 'gps') pushGps(true);
