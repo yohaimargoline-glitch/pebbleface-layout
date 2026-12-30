@@ -674,11 +674,37 @@ function pageMain(cur, C, S, plat, LO) {
   // est place par X, Y (coin superieur gauche) et dimensionne par W, H, en pixels de reference
   // (memes unites que la montre, qui les met a l'echelle via DX()/DY()).
   // Catalogue limite a 3 elements pour cette premiere validation.
+  // Catalogue : taille par defaut (w, h) reprise de disposition-deep1 ; vars = nombre de variantes (approximatif,
+  // a verifier sur la montre) ; outline = contour possible.
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', h: 26, sample: 'תשפ״ו', outline: true },
-    { code: 'CLOCK', label: 'Horloge', h: 65, sample: '10:59', outline: true },
-    { code: 'BATTERY', label: 'Batterie', h: 20, sample: 'Batterie 61 %' }
+    { code: 'HDATE', label: 'Date hebraique', w: 144, h: 24, sample: 'תשפ״ו', vars: 5, outline: true },
+    { code: 'CLOCK', label: 'Horloge', w: 144, h: 48, sample: '10:59', vars: 1, outline: true },
+    { code: 'SUN', label: 'Lever/Coucher', w: 52, h: 24, sample: 'Lever 06:45', vars: 2 },
+    { code: 'MID', label: 'Pas/Sommeil', w: 44, h: 28, sample: 'Pas 8000', vars: 3 },
+    { code: 'FETE', label: 'Prochaine fete', w: 48, h: 26, sample: 'Fete', vars: 3 },
+    { code: 'BATTERY', label: 'Batterie', w: 20, h: 14, sample: 'Batterie 61 %', vars: 2 },
+    { code: 'FORECAST7', label: 'Previsions 7j', w: 144, h: 52, sample: 'Previsions', vars: 5 },
+    { code: 'GDATE', label: 'Date greg.', w: 36, h: 48, sample: '30', vars: 4 },
+    { code: 'CITY', label: 'Ville', w: 34, h: 20, sample: 'Netanya', vars: 1 },
+    { code: 'TEMP', label: 'Temperature', w: 25, h: 15, sample: '18°', vars: 4 },
+    { code: 'PARACHA', label: 'Paracha', w: 42, h: 20, sample: 'Paracha', vars: 1 },
+    { code: 'HORAIRES', label: '7 horaires', w: 140, h: 30, sample: '7 horaires', vars: 2 }
   ];
+  var MAX_ITEMS = 16;   // limite de la montre (MAX_SLOTS dans main.c)
+  // Police : 0 = police de la montre, 1..3 = Gothic 14, 14 gras, 18. Alignement : 0 gauche, 1 centre, 2 droite.
+  var FONTS = ['Par defaut', 'Gothic 14', 'Gothic 14 gras', 'Gothic 18'];
+  var ALIGNS = ['Gauche', 'Centre', 'Droite'];
+  function stOf(it, part) {   // lit un champ du style (bits : var 0-3, police 4-5, couleur 6-9, alignement 10-11)
+    var st = it.style || 0;
+    if (part === 'var') return st & 15;
+    if (part === 'font') return (st >> 4) & 3;
+    if (part === 'col') return (st >> 6) & 15;
+    return (st >> 10) & 3;
+  }
+  function setSt(it, part, v) {
+    var sh = { var: 0, font: 4, col: 6, align: 10 }[part], mask = { var: 15, font: 3, col: 15, align: 3 }[part];
+    it.style = ((it.style || 0) & ~(mask << sh)) | ((v & mask) << sh);
+  }
   function catOf(code) { return SLOTS_CAT.filter(function (c) { return c.code === code; })[0] || null; }
   function slotLabel(code) { var f = catOf(code); return f ? f.label : code; }
   function sampleOf(code) { var f = catOf(code); return f ? f.sample : code; }
@@ -687,7 +713,7 @@ function pageMain(cur, C, S, plat, LO) {
     var out = [];
     (str || '').split(',').forEach(function (p) {
       var f = p.split(':');
-      if (f.length === 7 && catOf(f[0])) out.push({ code: f[0], x: +f[1], y: +f[2], w: +f[3], h: +f[4], style: +f[5], outline: +f[6] });
+      if (f.length === 7 && catOf(f[0])) out.push({ code: f[0], x: +f[1], y: +f[2], w: +f[3], h: +f[4], style: +f[5] || 0, outline: +f[6] || 0 });
     });
     return out;
   }
@@ -737,6 +763,11 @@ function pageMain(cur, C, S, plat, LO) {
     var it = items[sel];
     // Boutons compacts : width:auto annule la largeur pleine ligne imposee par le style general des boutons.
     var BTN = 'display:inline-block;width:auto;margin:2px;';
+    function selectOf(label, part, n, names, prefix) {
+      var cur = stOf(it, part), o = '';
+      for (var v = 0; v < n; v++) o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + (names ? names[v] : (prefix || 'Variante ') + v) + '</option>';
+      return '<label style="display:block;margin:3px 0">' + label + ' : <select data-st="' + part + '" style="font-size:14px;padding:3px">' + o + '</select></label>';
+    }
     function field(key, label) {
       return '<label style="display:block;font-size:12px">' + label +
         '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="display:block;width:100%;font-size:15px;padding:5px;box-sizing:border-box;margin-top:2px"></label>';
@@ -765,10 +796,16 @@ function pageMain(cur, C, S, plat, LO) {
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
         '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
+      '<div style="margin:8px 0 2px;font-size:13px">' +
+        selectOf('Variante', 'var', catOf(it.code).vars) +
+        selectOf('Police', 'font', FONTS.length, FONTS) +
+        selectOf('Couleur', 'col', 12, null, 'n°') +
+        selectOf('Alignement', 'align', 3, ALIGNS) + '</div>' +
       '<div style="margin-top:6px">' +
         '<button type="button" data-act="ctrh" style="' + BTN + 'padding:6px 10px">Centrer H</button>' +
         '<button type="button" data-act="ctrv" style="' + BTN + 'padding:6px 10px">Centrer V</button>' +
-        '<button type="button" data-act="full" style="' + BTN + 'padding:6px 10px">Pleine largeur</button></div></div>';
+        '<button type="button" data-act="full" style="' + BTN + 'padding:6px 10px">Pleine largeur</button>' +
+        '<button type="button" data-act="auto" style="' + BTN + 'padding:6px 10px">Taille auto</button></div></div>';
   }
   // Liste des elements : une case par element du catalogue (cochee = affiche). Toucher le nom ouvre ses options.
   function renderLayers() {
@@ -808,9 +845,12 @@ function pageMain(cur, C, S, plat, LO) {
         else if (act === 'ctrh') it.x = Math.round((W_REF - it.w) / 2);
         else if (act === 'ctrv') it.y = Math.round((screenH - it.h) / 2);
         else if (act === 'full') { it.x = 0; it.w = W_REF; }
+        else if (act === 'auto') { var c = catOf(it.code); it.w = c.w; it.h = c.h; }
       });
     });
     $('slotpanel').addEventListener('change', function (e) {
+      var st = e.target.getAttribute('data-st');
+      if (st && sel >= 0) { var sv = +e.target.value; editSlot(function (it) { setSt(it, st, sv); }); return; }
       var k = e.target.getAttribute('data-k');
       if (!k || sel < 0) return;
       var n = Math.round(Number(e.target.value));
@@ -827,9 +867,10 @@ function pageMain(cur, C, S, plat, LO) {
       if (t.getAttribute('data-act') !== 'toggle') return;
       var code = t.getAttribute('data-code');
       if (t.checked) {
+        if (items.length >= MAX_ITEMS) { t.checked = false; return; }
         var c = catOf(code), bottom = 2;
         items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
-        items.push({ code: c.code, x: 2, y: bottom, w: 140, h: c.h, style: 0, outline: 0 });
+        items.push({ code: c.code, x: 2, y: bottom, w: c.w, h: c.h, style: 0, outline: 0 });
         sel = items.length - 1;
       } else {
         var k = -1;
@@ -891,7 +932,7 @@ function pageMain(cur, C, S, plat, LO) {
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
     var slotsStr = items.map(function (it) {
-      return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');
+      return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');   // 7 champs
     }).join(',');
     var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
     ids.forEach(function (k) { o[k] = $(k).value; });
