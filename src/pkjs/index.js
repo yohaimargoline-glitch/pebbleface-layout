@@ -679,30 +679,32 @@ function pageMain(cur, C, S, plat, LO) {
   // font : la police agit sur cet element ; col : variantes ou la couleur agit (true = toutes).
   var ZMANIM = ['Alot', 'Netz', 'Shema MA', 'Shema Gra', 'Tefila', 'Chatzot', 'Mincha', 'Plag', 'Shkia', 'Tzeit', 'Allumage', 'Havdala', 'Tefilin'];
   var SLOTS_CAT = [
-    { code: 'HDATE', label: 'Date hebraique', w: [144, 40, 70, 55, 45], h: [24], sample: 'תשפ״ו', outline: true, font: true, col: true,
+    { code: 'HDATE', tab: 'date', label: 'Date hebraique', w: [144, 40, 70, 55, 45], h: [24], sample: 'תשפ״ו', outline: true, font: true, col: true,
       v: ['Complete', 'Jour', 'Mois', 'Annee', 'Jour de semaine'] },
-    { code: 'CLOCK', label: 'Horloge', w: [144], h: [48], sample: '10:59', outline: true, col: [1, 2],
+    { code: 'CLOCK', tab: 'date', label: 'Horloge', w: [144], h: [48], sample: '10:59', outline: true, col: [1, 2],
       v: ['Grands chiffres (decor meteo)', 'Police LECO', 'Chiffres pleins'] },
-    { code: 'GDATE', label: 'Date gregorienne', w: [36], h: [48, 20, 28, 24], sample: '30', col: true,
+    { code: 'GDATE', tab: 'date', label: 'Date gregorienne', w: [36], h: [48, 20, 28, 24], sample: '30', col: true,
       v: ['Complete', 'Jour de semaine', 'Numero', 'Mois'] },
-    { code: 'SUN', label: 'Lever / Coucher', w: [52], h: [24, 14], sample: '06:39', col: true, v: ['Les deux', 'Lever', 'Coucher'] },
-    { code: 'MID', label: 'Pas / Sommeil', w: [44], h: [28, 14, 20], sample: 'Pas 8000', v: ['Les deux', 'Pas', 'Sommeil'] },
-    { code: 'FETE', label: 'Prochaine fete', w: [48, 48, 144], h: [26, 22, 14], sample: 'Fete', font: true,
+    { code: 'SUN', tab: 'zmanim', label: 'Lever / Coucher', w: [52], h: [24, 14], sample: '06:39', col: true, v: ['Les deux', 'Lever', 'Coucher'] },
+    { code: 'MID', tab: 'statut', label: 'Pas / Sommeil', w: [44], h: [28, 14, 20], sample: 'Pas 8000', v: ['Les deux', 'Pas', 'Sommeil'] },
+    { code: 'FETE', tab: 'zmanim', label: 'Prochaine fete', w: [48, 48, 144], h: [26, 22, 14], sample: 'Fete', font: true,
       v: ['Avec jauge', 'Sans jauge', 'Ligne complete'] },
-    { code: 'BATTERY', label: 'Batterie', w: [20, 16, 20], h: [14], sample: '61', col: [1, 2], v: ['Icone', 'Nombre', 'Eclair'] },
-    { code: 'CITY', label: 'Ville', w: [34], h: [20], sample: 'Netanya', v: ['Nom'] },
-    { code: 'TEMP', label: 'Temperature', w: [25, 20, 44, 20], h: [15], sample: '18°', col: [0, 1, 2],
+    { code: 'BATTERY', tab: 'statut', label: 'Batterie', w: [20, 16, 20], h: [14], sample: '61', col: [1, 2], v: ['Icone', 'Nombre', 'Eclair'] },
+    { code: 'CITY', tab: 'divers', label: 'Ville', w: [34], h: [20], sample: 'Netanya', v: ['Nom'] },
+    { code: 'TEMP', tab: 'statut', label: 'Temperature', w: [25, 20, 44, 20], h: [15], sample: '18°', col: [0, 1, 2],
       v: ['Avec degre', 'Sans degre', 'Icone + temperature', 'Icone seule'] },
-    { code: 'PARACHA', label: 'Paracha', w: [42], h: [20], sample: 'Paracha', font: true, col: true, v: ['Principale', 'Ligne du bas', 'Fete'] },
-    { code: 'HORAIRES', label: 'Horaires', w: [140, 40], h: [30], sample: '7 horaires', font: true,
+    { code: 'PARACHA', tab: 'zmanim', label: 'Paracha', w: [42], h: [20], sample: 'Paracha', font: true, col: true, v: ['Principale', 'Ligne du bas', 'Fete'] },
+    { code: 'HORAIRES', tab: 'zmanim', label: 'Horaires', w: [140, 40], h: [30], sample: '7 horaires', font: true,
       col: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], v: ['Grille de 7'].concat(ZMANIM) },
-    { code: 'FORECAST7', label: 'Previsions 7 jours', w: [144], h: [52, 16], sample: 'Previsions', col: [0, 1],
+    { code: 'FORECAST7', tab: 'statut', label: 'Previsions 7 jours', w: [144], h: [52, 16], sample: 'Previsions', col: [0, 1],
       v: ['Complet', 'Maximales', 'Minimales', 'Icones', 'Jours'] },
-    { code: 'MOLAD', label: 'Molad', w: [144], h: [16], sample: 'Molad', font: true, col: true, v: ['Ligne'] },
-    { code: 'ROSH', label: 'Roch Hodech', w: [144, 100], h: [16], sample: 'Roch Hodech', font: true, col: true, v: ['Titre + dates', 'Dates'] },
-    { code: 'BT', label: 'Bluetooth', w: [10], h: [10], sample: '•', v: ['Point'] }
+    { code: 'MOLAD', tab: 'zmanim', label: 'Molad', w: [144], h: [16], sample: 'Molad', font: true, col: true, v: ['Ligne'] },
+    { code: 'ROSH', tab: 'zmanim', label: 'Roch Hodech', w: [144, 100], h: [16], sample: 'Roch Hodech', font: true, col: true, v: ['Titre + dates', 'Dates'] },
+    { code: 'BT', tab: 'statut', label: 'Bluetooth', w: [10], h: [10], sample: '•', v: ['Point'] }
   ];
   var MAX_ITEMS = 32;   // limite de la montre (MAX_SLOTS dans main.c)
+  var TABS = [['date', 'Date/Heure'], ['zmanim', 'Horaires'], ['statut', 'Statut'], ['divers', 'Divers']];
+  var curTab = 'date';
   var FONTS = ['Par defaut', 'Petite', 'Moyenne', 'Grande'];
   var COLORS = [['Par defaut', '#ffffff'], ['Blanc', '#ffffff'], ['Or', '#ffaa00'], ['Orange', '#ff5500'], ['Violet', '#aa00ff'],
     ['Bleu', '#00aaff'], ['Aigue-marine', '#55ffaa'], ['Corail', '#ff5555'], ['Jaune', '#ffff00'], ['Rose pale', '#ffaaaa'],
@@ -827,8 +829,9 @@ function pageMain(cur, C, S, plat, LO) {
         '<button type="button" data-act="full" style="' + BTN + 'padding:6px 10px">Pleine largeur</button>' +
         '<button type="button" data-act="auto" style="' + BTN + 'padding:6px 10px">Taille auto</button></div></div>';
   }
-  // Liste des elements : une case par element du catalogue (cochee = affiche). Toucher le nom ouvre ses options.
+  // Liste des elements, regroupee par onglet pour ne pas afficher les 15 d'un coup. Une case par element (cochee = affiche).
   function renderLayers() {
+    function countIn(tab) { return items.filter(function (it) { return catOf(it.code).tab === tab; }).length; }
     function row(c, idx, name, first) {
       var on = idx >= 0;
       return '<div style="display:flex;align-items:center;gap:8px;background:' + (on && idx === sel ? '#2d3f7a' : '#1b2a55') +
@@ -838,18 +841,24 @@ function pageMain(cur, C, S, plat, LO) {
         (on && isBad(idx) ? ' <small style="color:#ff8080">(depasse ou chevauche)</small>' : '') + '</div>' +
         (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" style="display:inline-block;width:auto;margin:0;padding:2px 10px">+</button>' : '') + '</div>';
     }
-    $('slotlayers').innerHTML = SLOTS_CAT.map(function (c) {
+    var tabs = TABS.map(function (t) {
+      var n = countIn(t[0]);
+      return '<button type="button" data-act="tab" data-tab="' + t[0] + '" style="display:inline-block;width:auto;margin:0 4px 6px 0;padding:5px 10px;' +
+        (t[0] === curTab ? 'background:#ffaa00;color:#102' : '') + '">' + t[1] + (n ? ' (' + n + ')' : '') + '</button>';
+    }).join('');
+    $('slotlayers').innerHTML = tabs + '<div>' + SLOTS_CAT.filter(function (c) { return c.tab === curTab; }).map(function (c) {
       var rows = '';
       items.forEach(function (it, j) {
         if (it.code !== c.code) return;
         rows += row(c, j, c.label + (stOf(it, 'var') ? ' : ' + c.v[stOf(it, 'var')] : ''), !rows);
       });
       return rows || row(c, -1, c.label, false);
-    }).join('') + '<small>' + items.length + ' / ' + MAX_ITEMS + ' elements. Le bouton + ajoute un autre exemplaire.</small>';
+    }).join('') + '</div><small>' + items.length + ' / ' + MAX_ITEMS + ' elements au total. Le bouton + ajoute un autre exemplaire.</small>';
   }
   function addItem(code) {
     if (items.length >= MAX_ITEMS) return false;
     var c = catOf(code), bottom = 0;
+    curTab = c.tab;
     items.forEach(function (it) { bottom = Math.max(bottom, it.y + it.h); });
     items.push({ code: code, x: 0, y: Math.max(0, Math.min(bottom, screenH - nat(c.h, 0))), w: nat(c.w, 0), h: nat(c.h, 0), style: 0, outline: 0 });
     sel = items.length - 1;
@@ -867,7 +876,7 @@ function pageMain(cur, C, S, plat, LO) {
       var rx = (e.clientX - r.left) * W_REF / r.width, ry = (e.clientY - r.top) * screenH / r.height;
       for (var i = items.length - 1; i >= 0; i--) {
         var it = items[i];
-        if (rx >= it.x && rx < it.x + it.w && ry >= it.y && ry < it.y + it.h) { sel = i; renderAll(); return; }
+        if (rx >= it.x && rx < it.x + it.w && ry >= it.y && ry < it.y + it.h) { sel = i; curTab = catOf(it.code).tab; renderAll(); return; }
       }
     });
     $('slotpanel').addEventListener('click', function (e) {
@@ -892,6 +901,7 @@ function pageMain(cur, C, S, plat, LO) {
     });
     $('slotlayers').addEventListener('click', function (e) {
       var t = e.target, act = t.getAttribute('data-act');
+      if (act === 'tab') { curTab = t.getAttribute('data-tab'); renderLayers(); return; }
       if (act === 'add') { if (addItem(t.getAttribute('data-code'))) renderAll(); return; }
       if (act !== 'sel') return;
       var i = +t.getAttribute('data-i');
