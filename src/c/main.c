@@ -112,7 +112,7 @@ static GColor s_cellbg, s_force;
 static bool s_forcing = false;
 static unsigned char s_cc[40], s_row, s_rc;
 #ifndef PBL_COLOR
-static GRect s_wr[40];
+static GRect s_wr[24];
 static unsigned char s_nwr;
 #endif   // couleur choisie par case : s_cc[ligne*4 + colonne]
 #define ROW(n) (s_row = (n), s_rc = 0)
@@ -486,7 +486,7 @@ static void time_or_dash(char *buf, size_t n, int32_t v, int mode) {
 #define C_LINE PBL_IF_COLOR_ELSE(GColorDarkGray, GColorWhite)
 
 #ifdef PBL_COLOR
-#define NB_MAX 64
+#define NB_MAX 32
 #define RESET_NB() (s_nbn = 0)
 static const GColor PAL[12] = { GColorOxfordBlue, GColorDarkGreen, GColorImperialPurple, GColorBulgarianRose,
                                 GColorCobaltBlue, GColorDukeBlue, GColorMidnightGreen, GColorIndigo,
@@ -554,7 +554,7 @@ static void cell(GContext *ctx, int x, int y, int w, int h, GColor bg) {
     else if (!s_forcing && s_pat == 1) bg = PAL[auto_pick(r)];                     // automatique
     if (s_pat == 1) note_cell(r, bg);
 #else
-    if (c == 2 && s_nwr < 40) s_wr[s_nwr++] = GRect(x, y, w, h);   // case blanche : inversion a la fin de la page
+    if (c == 2 && s_nwr < 24) s_wr[s_nwr++] = GRect(x, y, w, h);   // case blanche : inversion a la fin de la page
 #endif
   }
   s_cellbg = bg;
@@ -2095,10 +2095,10 @@ typedef enum {
 } SlotItem;
 // w/h = 0 : taille par defaut (largeur jusqu'au bord droit, hauteur = slot_natural_h).
 // outline : 0 = aucun contour, 1 = contour noir, 2 = contour blanc.
-typedef struct { SlotItem item; int x; int y; int w; int h; int style; int outline; } SlotCfg;
+typedef struct { unsigned char item; unsigned char outline; unsigned short style; short x, y, w, h; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
-#define MAX_SLOTS 32
+#define MAX_SLOTS 24
 static SlotCfg s_slots[MAX_SLOTS] = {
   { SLOT_HDATE,     2,   2, 0, 0, 0, 0 },
   { SLOT_CLOCK,     2,  30, 0, 0, 0, 0 },
@@ -2175,10 +2175,8 @@ static SlotItem slot_item_from_code(const char *s) {
   if (!strcmp(s, "BT")) return SLOT_BT;
   return SLOT_NONE;
 }
-static void parse_slots(const char *str) {
-  if (!str || !str[0]) return;
-  static char buf[220];
-  strncpy(buf, str, sizeof buf - 1); buf[sizeof buf - 1] = 0;
+static char s_pbuf[220];   // tampon partage : lecture persistante et message du telephone
+static void parse_slots_inplace(char *buf) {
   int n = 0;
   char *p = buf;
   while (p && *p && n < MAX_SLOTS) {
@@ -2208,6 +2206,11 @@ static void parse_slots(const char *str) {
     p = comma ? comma + 1 : NULL;
   }
   if (n > 0) s_nslots = n;
+}
+static void parse_slots_str(const char *str) {
+  if (!str || !str[0]) return;
+  strncpy(s_pbuf, str, sizeof s_pbuf - 1); s_pbuf[sizeof s_pbuf - 1] = 0;
+  parse_slots_inplace(s_pbuf);
 }
 
 // x et y sont deja mis a l'echelle de l'ecran reel (DX()/DY() appliques par l'appelant). h vient de
@@ -3057,7 +3060,7 @@ static void inbox_handler(DictionaryIterator *it, void *ctx) {
   }
   if ((t = dict_find(it, MESSAGE_KEY_SLOTS))) {
     persist_write_string(PK_SLOTS, t->value->cstring);
-    parse_slots(t->value->cstring);
+    parse_slots_str(t->value->cstring);
     s_slot_test = s_nslots > 0;
   }
   if ((t = dict_find(it, MESSAGE_KEY_BIGZ))) {
@@ -3108,9 +3111,8 @@ static void load_settings(void) {
   if (persist_exists(PK_LBL)) { s_lblpos = persist_read_int(PK_LBL); if (s_lblpos < 0 || s_lblpos > 2) s_lblpos = 0; }
   if (persist_exists(PK_CELLCOL)) persist_read_data(PK_CELLCOL, s_cc, 40);
   if (persist_exists(PK_SLOTS)) {
-    static char s_slots_buf[220];
-    persist_read_string(PK_SLOTS, s_slots_buf, sizeof s_slots_buf);
-    parse_slots(s_slots_buf);
+    persist_read_string(PK_SLOTS, s_pbuf, sizeof s_pbuf);
+    parse_slots_inplace(s_pbuf);
     s_slot_test = s_nslots > 0;
   }
   if (persist_exists(PK_BIGZ)) s_bigz = persist_read_int(PK_BIGZ) == 1;
