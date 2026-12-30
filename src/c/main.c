@@ -2098,7 +2098,7 @@ typedef enum {
 typedef struct { unsigned char item; unsigned char outline; unsigned short style; short x, y, w, h; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
-#define MAX_SLOTS 24
+#define MAX_SLOTS 16
 static SlotCfg s_slots[MAX_SLOTS] = {
   { SLOT_HDATE,     2,   2, 0, 0, 0, 0 },
   { SLOT_CLOCK,     2,  30, 0, 0, 0, 0 },
@@ -2281,7 +2281,7 @@ static void dv_fest_full_v(GContext *ctx, int x, int y, int w) {
   int gy, m1, d1, m2, d2;
   rd_to_greg(dawn ? nh->rd : nh->rd - 1, &gy, &m1, &d1);
   rd_to_greg(last, &gy, &m2, &d2);
-  static char nm[32], rg[24], full[64], ra[10], rb[10];
+  static char nm[32], rg[24], full[64], ra[10];
   if (m1 == m2 && d1 == d2) { fmt_clock(ra, sizeof ra, m1, d1); snprintf(rg, sizeof rg, "%s", ra); }
   else snprintf(rg, sizeof rg, "%d/%d-%d/%d", d1, m1, d2, m2);
   heb_holiday_text(nh->id, 0, fd.year, s_he, nm, sizeof nm);
