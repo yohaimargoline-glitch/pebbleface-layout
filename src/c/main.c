@@ -2098,7 +2098,7 @@ typedef enum {
 typedef struct { SlotItem item; int x; int y; int w; int h; int style; int outline; } SlotCfg;
 static const Day *s_slot_today;   // pour l'element "liste des horaires" (styles qui ont besoin de la liste complete)
 
-#define MAX_SLOTS 10
+#define MAX_SLOTS 32
 static SlotCfg s_slots[MAX_SLOTS] = {
   { SLOT_HDATE,     2,   2, 0, 0, 0, 0 },
   { SLOT_CLOCK,     2,  30, 0, 0, 0, 0 },
@@ -2314,7 +2314,6 @@ static bool dv_city_v(GContext *ctx, const char *city, int x, int y, int w) {
 }
 
 /* ---------- Slots : catalogue, variantes, rendu ---------- */
-#define MAX_SLOTS 32
 static void draw_hdate_v(GContext *ctx, int var, int x, int y, int w, GColor c) {
   const HDate hd = s_g.hd; static char t[56], g1[8], g2[8], yr[12];
   if (var == 0) { dv_hdate(ctx, x, y, w, c); return; }
@@ -2845,7 +2844,7 @@ static void draw_page_list(Layer *layer, GContext *ctx, const Day *today, int no
 
 // Batterie verticale (tient dans la marge de 18 pixels du petit ecran rond).
 #if defined(PBL_ROUND)
-static void draw_battery_v(GContext *ctx, int x, int y) {
+static void draw_battery_round_v(GContext *ctx, int x, int y) {
   GColor col = s_charging ? PBL_IF_COLOR_ELSE(GColorYellow, GColorWhite)
              : s_battery > 30 ? PBL_IF_COLOR_ELSE(GColorMalachite, GColorWhite)
              : s_battery > 15 ? PBL_IF_COLOR_ELSE(GColorOrange, GColorWhite)
@@ -2906,7 +2905,7 @@ static void side_update_proc(Layer *layer, GContext *ctx) {
   graphics_context_set_fill_color(ctx, s_bt ? PBL_IF_COLOR_ELSE(GColorVividCerulean, GColorWhite)
                                             : PBL_IF_COLOR_ELSE(GColorRed, GColorBlack));
   graphics_fill_circle(ctx, GPoint(mc, cy + dy), wide ? 4 : 3);
-  draw_battery_v(ctx, b.size.w - mc - 5, cy - 11);
+  draw_battery_round_v(ctx, b.size.w - mc - 5, cy - 11);
 }
 #endif
 
