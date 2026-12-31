@@ -742,7 +742,7 @@ function pageMain(cur, C, S, plat, LO) {
   var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
   var W_REF = 144;
   var screenH = PLATFORM_H[plat] || 168;
-  var SCALE = window.innerWidth >= 700 ? 2 : window.innerWidth >= 400 ? 1.5 : 1.25;   // zoom de l'apercu : 2 sur ordinateur, 1,5 ou 1,25 sur telephone
+  var SCALE = 1;   // apercu proche de la taille reelle de l'ecran de la montre (144x168), pas agrandi
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
     // Positions reprises du layout "data" (dv_hdate en y 1, zone heure y 43..98, batterie en x 110 y 73).
@@ -764,7 +764,7 @@ function pageMain(cur, C, S, plat, LO) {
     var cv = $('slotcv');
     cv.width = W_REF * SCALE; cv.height = screenH * SCALE;
     cv.style.width = (W_REF * SCALE) + 'px'; cv.style.height = (screenH * SCALE) + 'px';
-    $('slotleft').style.width = (W_REF * SCALE + 2) + 'px';   // la liste passe a la ligne au lieu de pousser les commandes hors de l'ecran
+    $('slotleft').style.width = Math.max(W_REF * SCALE + 2, 180) + 'px';   // largeur mini independante du canevas pour que les onglets/liste restent compacts meme si le canevas est petit (taille reelle montre)
     var g = cv.getContext('2d');
     g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     g.fillStyle = '#000'; g.fillRect(0, 0, W_REF, screenH);
