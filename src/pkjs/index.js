@@ -644,7 +644,7 @@ function pageMain(cur, C, S, plat, LO) {
     ['style', 'simple', 'bigz', 'pat'].forEach(function (k) { if ($(k)) $(k).onchange = vis; });
     vis();
   }
-  var h = '<h1>Zmanim Color</h1>';
+  var h = '<div class="narrow"><h1>Zmanim Color</h1>';
   var ids = [];
   var NOLITE = ['style', 'simple', 'sleepg', 'pat'], LITEONLY = ['f_inv'];
   if (!LO.grands) { NOLITE.push('bigz'); NOLITE.push('lbl'); }
@@ -839,12 +839,12 @@ function pageMain(cur, C, S, plat, LO) {
     function countIn(tab) { return items.filter(function (it) { return catOf(it.code).tab === tab; }).length; }
     function row(c, idx, name, first) {
       var on = idx >= 0;
-      var actions = (on ? '<button type="button" data-act="up" data-i="' + idx + '" class="sq" style="width:30px;height:30px;font-size:13px">\u2191</button>' +
-          '<button type="button" data-act="dn" data-i="' + idx + '" class="sq" style="width:30px;height:30px;font-size:13px">\u2193</button>' : '') +
-        (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" class="sq" style="width:36px;height:36px;font-size:18px">+</button>' : '');
-      return '<div class="row' + (on && idx === sel ? ' sel' : '') + '" style="align-items:flex-start">' +
-        '<input type="checkbox" data-act="toggle" data-code="' + c.code + '" data-i="' + idx + '"' + (on ? ' checked' : '') + ' style="margin:3px 0 0;flex:0 0 auto">' +
-        '<div data-act="sel" data-i="' + idx + '" style="flex:1 1 90px;min-width:90px;overflow-wrap:break-word;font-size:13px;min-height:24px;padding-top:3px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
+      var actions = (on ? '<button type="button" data-act="up" data-i="' + idx + '" class="sq sm">\u2191</button>' +
+          '<button type="button" data-act="dn" data-i="' + idx + '" class="sq sm">\u2193</button>' : '') +
+        (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" class="sq sm" style="font-size:16px">+</button>' : '');
+      return '<div class="row' + (on && idx === sel ? ' sel' : '') + '">' +
+        '<input type="checkbox" data-act="toggle" data-code="' + c.code + '" data-i="' + idx + '"' + (on ? ' checked' : '') + ' style="margin:0;flex:0 0 auto">' +
+        '<div data-act="sel" data-i="' + idx + '" style="flex:1 1 60px;min-width:60px;overflow-wrap:break-word;font-size:13px;line-height:28px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
         (on && isBad(idx) ? '<br><small style="color:var(--danger)">depasse ou chevauche</small>' : '') + '</div>' +
         (actions ? '<div style="display:flex;gap:4px;margin-left:auto;flex:0 0 auto">' + actions + '</div>' : '') + '</div>';
     }
@@ -936,7 +936,7 @@ function pageMain(cur, C, S, plat, LO) {
       renderAll();
     });
   }
-  h += '<h1>Disposition</h1>' +
+  h += '</div><div class="wide"><h1>Disposition</h1>' +
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
        '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
@@ -947,7 +947,7 @@ function pageMain(cur, C, S, plat, LO) {
        '<div id="slotpanel" style="flex:1 1 0;min-width:0;max-width:420px"></div></div>' +
        '<div id="slotwarn"></div>' +
        '</div>';
-  h += '<button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p>';
+  h += '</div><div class="narrow"><button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p></div>';
   $('app').innerHTML = h;
   wireSlots();
   renderAll();
@@ -1057,7 +1057,8 @@ function configHtml() {
     '--primary:#ffb300;--on-primary:#1a1200;--selected:#30488c;--danger:#ff8a80;--danger-bg:#5a1f1f;' +
     '--border:#44598a;--focus:#8ab4ff;--r-lg:16px;--r-md:12px;--r-sm:10px;--sp-1:6px;--sp-2:10px;--sp-3:16px}' +
     '*{box-sizing:border-box}body{font-family:-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--on-surface);' +
-    'margin:0;padding:var(--sp-3);max-width:560px;margin-left:auto;margin-right:auto;line-height:1.4}' +
+    'margin:0;padding:var(--sp-3);line-height:1.4}' +
+    '.narrow{max-width:560px;margin:0 auto}.wide{max-width:960px;margin:0 auto}' +
     'h1{font-size:20px;margin:28px 0 12px;color:var(--primary);padding-top:var(--sp-3);border-top:1px solid rgba(255,255,255,.08)}' +
     'h1:first-child{margin-top:0;padding-top:0;border-top:0}' +
     'label{display:block;margin:var(--sp-3) 0 var(--sp-1);font-size:13px;color:var(--on-surface-var)}' +
@@ -1074,7 +1075,8 @@ function configHtml() {
     'padding:0 14px;font-size:14px;font-weight:600;border-radius:999px;background:var(--surface-2);color:var(--on-surface)}' +
     '.chip.active{background:var(--primary);color:var(--on-primary)}' +
     '.sq{width:44px;height:44px;min-height:0;padding:0;font-size:17px;border-radius:var(--r-sm);background:var(--surface-2)}' +
-    '.row{background:var(--surface);border-radius:var(--r-md);padding:10px 12px;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}' +
+    '.sq.sm{width:28px;height:28px;font-size:12px}' +
+    '.row{background:var(--surface);border-radius:var(--r-md);padding:7px 10px;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}' +
     '.row.sel{background:var(--selected)}' +
     '</style></head><body><div style="font-size:12px;opacity:.75;margin-bottom:8px">Source m\u00e9t\u00e9o : ' + cur.wx_src + '</div><div id="app"></div>' +
     '<script>(' + pageMain.toString() + ')(' + JSON.stringify(cur) + ',' + JSON.stringify(CITIES) + ',' +
