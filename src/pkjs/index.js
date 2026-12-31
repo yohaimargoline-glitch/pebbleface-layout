@@ -789,10 +789,10 @@ function pageMain(cur, C, S, plat, LO) {
     function selectOf(label, part, names) {
       var cur = stOf(it, part), o = '';
       for (var v = 0; v < names.length; v++) o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + names[v] + '</option>';
-      return '<label style="margin:var(--sp-1) 0">' + label + '<select data-st="' + part + '" style="min-height:40px;padding:6px 8px;max-width:100%">' + o + '</select></label>';
+      return '<label style="margin:4px 0">' + label + '<select data-st="' + part + '" style="min-height:40px;padding:6px 8px;max-width:100%">' + o + '</select></label>';
     }
     function field(key, label) {
-      return '<label style="font-size:12px">' + label +
+      return '<label style="font-size:12px;margin:4px 0 0">' + label +
         '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:100%;font-size:15px;min-height:40px;padding:6px 8px;margin-top:2px"></label>';
     }
     function arrow(k, d, s) {
@@ -806,27 +806,27 @@ function pageMain(cur, C, S, plat, LO) {
       return '<button type="button" data-act="pas" data-v="' + s + '" class="chip' + (s === STEP ? ' active' : '') + '">' + s + ' px</button>';
     }).join('');
     box.innerHTML = '<div class="card" style="overflow:hidden">' +
-      '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">' +
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">' +
         '<div><div style="font-size:16px;font-weight:700">' + slotLabel(it.code) + '</div>' +
         '<div style="font-size:11px;letter-spacing:.05em;color:var(--on-surface-var);text-transform:uppercase">' + it.code + '</div></div>' +
         '<button type="button" data-act="del" aria-label="Supprimer" class="sq" style="background:var(--danger-bg);color:var(--danger);width:40px;height:40px;font-size:17px">\ud83d\uddd1</button>' +
       '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">' +
         '<div>' + cross + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:4px">' + steps + '</div>' +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px">' +
+      '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 6px;max-width:400px">' +
         field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') +
       '</div>' +
-      (catOf(it.code).outline ? '<div style="margin:8px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;min-height:40px;padding:6px">' +
+      (catOf(it.code).outline ? '<div style="margin:6px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;min-height:40px;padding:6px">' +
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
         '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
-      '<div style="margin:8px 0 2px;font-size:13px">' +
+      '<div style="margin:6px 0 2px;font-size:13px;max-width:400px">' +
         (catOf(it.code).v.length > 1 ? selectOf('Variante', 'var', catOf(it.code).v) : '') +
         (catOf(it.code).font ? selectOf('Police', 'font', FONTS) : '') +
         (hasCol(catOf(it.code), stOf(it, 'var')) ? selectOf('Couleur', 'col', COLORS.map(function (c) { return c[0]; })) : '') + '</div>' +
-      '<div style="margin-top:6px">' +
+      '<div style="margin-top:4px">' +
         '<button type="button" data-act="ctrh" class="chip">Centrer H</button>' +
         '<button type="button" data-act="ctrv" class="chip">Centrer V</button>' +
         '<button type="button" data-act="full" class="chip">Pleine largeur</button>' +
@@ -939,12 +939,12 @@ function pageMain(cur, C, S, plat, LO) {
   h += '</div><div class="wide"><h1>Disposition</h1>' +
        '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
        '<div id="slotbox">' +
-       '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
+       '<div class="dispo-row">' +
        '<div id="slotleft" style="flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:8px">' +
        '<div style="text-align:center;font-size:11px;letter-spacing:.06em;color:var(--on-surface-var);text-transform:uppercase">Canevas ' + W_REF + '\u00d7' + screenH + '</div>' +
        '<canvas id="slotcv" style="display:block;border:1px solid var(--border);border-radius:var(--r-sm);touch-action:manipulation"></canvas>' +
        '<div id="slotlayers"></div></div>' +
-       '<div id="slotpanel" style="flex:1 1 0;min-width:0;max-width:420px"></div></div>' +
+       '<div id="slotpanel" style="flex:1 1 320px;min-width:0;max-width:640px"></div></div>' +
        '<div id="slotwarn"></div>' +
        '</div>';
   h += '</div><div class="narrow"><button id="ok">' + T.save + '</button><p><small>' + T.foot + '</small></p></div>';
@@ -1071,13 +1071,14 @@ function configHtml() {
     'select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:1px}' +
     'small{color:var(--on-surface-var);font-size:12.5px}' +
     '.card{background:var(--surface);border-radius:var(--r-lg);padding:var(--sp-3);box-shadow:0 1px 4px rgba(0,0,0,.3)}' +
-    '.chip{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:40px;margin:0 6px 6px 0;' +
+    '.chip{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:38px;margin:0 6px 4px 0;' +
     'padding:0 14px;font-size:14px;font-weight:600;border-radius:999px;background:var(--surface-2);color:var(--on-surface)}' +
     '.chip.active{background:var(--primary);color:var(--on-primary)}' +
     '.sq{width:44px;height:44px;min-height:0;padding:0;font-size:17px;border-radius:var(--r-sm);background:var(--surface-2)}' +
     '.sq.sm{width:28px;height:28px;font-size:12px}' +
     '.row{background:var(--surface);border-radius:var(--r-md);padding:7px 10px;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}' +
     '.row.sel{background:var(--selected)}' +
+    '.dispo-row{display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0}' +
     '</style></head><body><div style="font-size:12px;opacity:.75;margin-bottom:8px">Source m\u00e9t\u00e9o : ' + cur.wx_src + '</div><div id="app"></div>' +
     '<script>(' + pageMain.toString() + ')(' + JSON.stringify(cur) + ',' + JSON.stringify(CITIES) + ',' +
     JSON.stringify(STR) + ',' + JSON.stringify(plat) + ',' + JSON.stringify(LITE_OPTS) + ');</script></body></html>';
