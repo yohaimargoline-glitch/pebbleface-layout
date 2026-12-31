@@ -806,7 +806,11 @@ function pageMain(cur, C, S, plat, LO) {
       return '<button type="button" data-act="pas" data-v="' + s + '" class="chip' + (s === STEP ? ' active' : '') + '">' + s + ' px</button>';
     }).join('');
     box.innerHTML = '<div class="card" style="overflow:hidden">' +
-      '<div style="font-size:13px;margin-bottom:8px">Selection : <b>' + slotLabel(it.code) + '</b></div>' +
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">' +
+        '<div><div style="font-size:16px;font-weight:700">' + slotLabel(it.code) + '</div>' +
+        '<div style="font-size:11px;letter-spacing:.05em;color:var(--on-surface-var);text-transform:uppercase">' + it.code + '</div></div>' +
+        '<button type="button" data-act="del" aria-label="Supprimer" class="sq" style="background:var(--danger-bg);color:var(--danger);width:40px;height:40px;font-size:17px">\ud83d\uddd1</button>' +
+      '</div>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">' +
         '<div>' + cross + '</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:4px">' + steps + '</div>' +
@@ -835,11 +839,14 @@ function pageMain(cur, C, S, plat, LO) {
     function countIn(tab) { return items.filter(function (it) { return catOf(it.code).tab === tab; }).length; }
     function row(c, idx, name, first) {
       var on = idx >= 0;
+      var actions = (on ? '<button type="button" data-act="up" data-i="' + idx + '" class="sq" style="width:30px;height:30px;font-size:13px">\u2191</button>' +
+          '<button type="button" data-act="dn" data-i="' + idx + '" class="sq" style="width:30px;height:30px;font-size:13px">\u2193</button>' : '') +
+        (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" class="sq" style="width:36px;height:36px;font-size:18px">+</button>' : '');
       return '<div class="row' + (on && idx === sel ? ' sel' : '') + '" style="align-items:flex-start">' +
         '<input type="checkbox" data-act="toggle" data-code="' + c.code + '" data-i="' + idx + '"' + (on ? ' checked' : '') + ' style="margin:3px 0 0;flex:0 0 auto">' +
-        '<div data-act="sel" data-i="' + idx + '" style="flex:1;min-width:0;overflow-wrap:break-word;font-size:13px;min-height:24px;padding-top:3px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
+        '<div data-act="sel" data-i="' + idx + '" style="flex:1 1 90px;min-width:90px;overflow-wrap:break-word;font-size:13px;min-height:24px;padding-top:3px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
         (on && isBad(idx) ? '<br><small style="color:var(--danger)">depasse ou chevauche</small>' : '') + '</div>' +
-        (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" class="sq" style="width:36px;height:36px;font-size:18px;flex:0 0 auto">+</button>' : '') + '</div>';
+        (actions ? '<div style="display:flex;gap:4px;margin-left:auto;flex:0 0 auto">' + actions + '</div>' : '') + '</div>';
     }
     var tabs = TABS.map(function (t) {
       var n = countIn(t[0]);
@@ -882,6 +889,7 @@ function pageMain(cur, C, S, plat, LO) {
       var t = e.target, act = t.getAttribute('data-act');
       if (!act) return;
       if (act === 'pas') { STEP = +t.getAttribute('data-v'); renderPanel(); return; }
+      if (act === 'del') { items.splice(sel, 1); sel = -1; renderAll(); return; }
       editSlot(function (it) {
         if (act === 'nudge') it[t.getAttribute('data-k')] += +t.getAttribute('data-d') * STEP;
         else if (act === 'ctrh') it.x = Math.round((W_REF - it.w) / 2);
@@ -904,6 +912,13 @@ function pageMain(cur, C, S, plat, LO) {
       var t = e.target, act = t.getAttribute('data-act');
       if (act === 'tab') { curTab = t.getAttribute('data-tab'); renderLayers(); return; }
       if (act === 'add') { if (addItem(t.getAttribute('data-code'))) renderAll(); return; }
+      if (act === 'up' || act === 'dn') {
+        var i = +t.getAttribute('data-i'), j = act === 'up' ? i - 1 : i + 1;
+        if (j < 0 || j >= items.length) return;
+        var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+        if (sel === i) sel = j; else if (sel === j) sel = i;
+        renderAll(); return;
+      }
       if (act !== 'sel') return;
       var i = +t.getAttribute('data-i');
       if (i >= 0) { sel = i; renderAll(); }
@@ -926,7 +941,8 @@ function pageMain(cur, C, S, plat, LO) {
        '<div id="slotbox">' +
        '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0">' +
        '<div id="slotleft" style="flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:8px">' +
-       '<canvas id="slotcv" style="display:block;border:1px solid #445;touch-action:manipulation"></canvas>' +
+       '<div style="text-align:center;font-size:11px;letter-spacing:.06em;color:var(--on-surface-var);text-transform:uppercase">Canevas ' + W_REF + '\u00d7' + screenH + '</div>' +
+       '<canvas id="slotcv" style="display:block;border:1px solid var(--border);border-radius:var(--r-sm);touch-action:manipulation"></canvas>' +
        '<div id="slotlayers"></div></div>' +
        '<div id="slotpanel" style="flex:1 1 0;min-width:0;max-width:420px"></div></div>' +
        '<div id="slotwarn"></div>' +
@@ -1058,7 +1074,7 @@ function configHtml() {
     'padding:0 14px;font-size:14px;font-weight:600;border-radius:999px;background:var(--surface-2);color:var(--on-surface)}' +
     '.chip.active{background:var(--primary);color:var(--on-primary)}' +
     '.sq{width:44px;height:44px;min-height:0;padding:0;font-size:17px;border-radius:var(--r-sm);background:var(--surface-2)}' +
-    '.row{background:var(--surface);border-radius:var(--r-md);padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:10px}' +
+    '.row{background:var(--surface);border-radius:var(--r-md);padding:10px 12px;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}' +
     '.row.sel{background:var(--selected)}' +
     '</style></head><body><div style="font-size:12px;opacity:.75;margin-bottom:8px">Source m\u00e9t\u00e9o : ' + cur.wx_src + '</div><div id="app"></div>' +
     '<script>(' + pageMain.toString() + ')(' + JSON.stringify(cur) + ',' + JSON.stringify(CITIES) + ',' +
