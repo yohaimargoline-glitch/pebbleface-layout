@@ -784,49 +784,48 @@ function pageMain(cur, C, S, plat, LO) {
     var box = $('slotpanel');
     if (sel < 0) { box.innerHTML = ''; return; }
     var it = items[sel];
-    // Boutons compacts : width:auto annule la largeur pleine ligne imposee par le style general des boutons.
-    var BTN = 'display:inline-block;width:auto;min-height:40px;margin:3px;';
     function selectOf(label, part, names) {
       var cur = stOf(it, part), o = '';
       for (var v = 0; v < names.length; v++) o += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + names[v] + '</option>';
-      return '<label style="margin:4px 0">' + label + '<select data-st="' + part + '" style="min-height:40px;padding:6px 8px;max-width:100%">' + o + '</select></label>';
+      return '<label style="flex:1 1 120px;min-width:100px;margin:2px 0;font-size:12px">' + label +
+        '<select data-st="' + part + '" style="min-height:34px;padding:4px 6px;max-width:100%">' + o + '</select></label>';
     }
     function field(key, label) {
-      return '<label style="font-size:12px;margin:4px 0 0">' + label +
-        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:100%;font-size:15px;min-height:40px;padding:6px 8px;margin-top:2px"></label>';
+      return '<label style="font-size:11px;margin:0">' + label +
+        '<input type="number" data-k="' + key + '" value="' + it[key] + '" style="width:100%;font-size:14px;min-height:34px;padding:4px 6px;margin-top:1px"></label>';
     }
     function arrow(k, d, s) {
-      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" class="sq" style="margin:2px">' + s + '</button>';
+      return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" class="sq" style="margin:1px">' + s + '</button>';
     }
-    var cross = '<div style="display:grid;grid-template-columns:44px 44px 44px;gap:4px;justify-content:center">' +
+    // Le champ au centre de la croix fixe le pas (px) applique par un appui sur une des 4 fleches :
+    // un seul champ suffit pour les deux axes, pas besoin de boutons 1/5/10px separes.
+    var cross = '<div style="display:grid;grid-template-columns:36px 36px 36px;gap:2px;justify-content:center;align-items:center">' +
       '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
-      arrow('x', -1, '&#9664;') + '<span style="font-size:11px;align-self:center;text-align:center">' + STEP + ' px</span>' + arrow('x', 1, '&#9654;') +
+      arrow('x', -1, '&#9664;') +
+      '<input type="number" data-act="stepval" value="' + STEP + '" min="1" aria-label="Pas en pixels" ' +
+        'style="width:100%;height:30px;min-height:0;text-align:center;font-size:12px;padding:0;' +
+        'border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--on-surface)">' +
+      arrow('x', 1, '&#9654;') +
       '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
-    var steps = [1, 5, 10].map(function (s) {
-      return '<button type="button" data-act="pas" data-v="' + s + '" class="chip' + (s === STEP ? ' active' : '') + '">' + s + ' px</button>';
-    }).join('');
     box.innerHTML = '<div class="card" style="overflow:hidden">' +
-      '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">' +
-        '<div><div style="font-size:16px;font-weight:700">' + slotLabel(it.code) + '</div>' +
-        '<div style="font-size:11px;letter-spacing:.05em;color:var(--on-surface-var);text-transform:uppercase">' + it.code + '</div></div>' +
-        '<button type="button" data-act="del" aria-label="Supprimer" class="sq" style="background:var(--danger-bg);color:var(--danger);width:40px;height:40px;font-size:17px">\ud83d\uddd1</button>' +
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px">' +
+        '<div><div style="font-size:15px;font-weight:700">' + slotLabel(it.code) + '</div>' +
+        '<div style="font-size:10px;letter-spacing:.05em;color:var(--on-surface-var);text-transform:uppercase">' + it.code + '</div></div>' +
+        '<button type="button" data-act="del" aria-label="Supprimer" class="sq" style="background:var(--danger-bg);color:var(--danger);width:36px;height:36px;font-size:15px">\ud83d\uddd1</button>' +
       '</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">' +
-        '<div>' + cross + '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:4px">' + steps + '</div>' +
-      '</div>' +
-      '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 6px;max-width:400px">' +
+      '<div style="margin-bottom:4px">' + cross + '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:3px 5px">' +
         field('x', 'X') + field('y', 'Y') + field('w', 'W (largeur)') + field('h', 'H (hauteur)') +
       '</div>' +
-      (catOf(it.code).outline ? '<div style="margin:6px 0 2px;font-size:13px">Contour : <select data-k="outline" style="font-size:14px;min-height:40px;padding:6px">' +
+      (catOf(it.code).outline ? '<div style="margin:4px 0 2px;font-size:12px">Contour : <select data-k="outline" style="font-size:13px;min-height:34px;padding:4px 6px">' +
         '<option value="0"' + (!it.outline ? ' selected' : '') + '>aucun</option>' +
         '<option value="1"' + (it.outline === 1 ? ' selected' : '') + '>noir</option>' +
         '<option value="2"' + (it.outline === 2 ? ' selected' : '') + '>blanc</option></select></div>' : '') +
-      '<div style="margin:6px 0 2px;font-size:13px;max-width:400px">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:3px 8px;margin:4px 0 2px">' +
         (catOf(it.code).v.length > 1 ? selectOf('Variante', 'var', catOf(it.code).v) : '') +
         (catOf(it.code).font ? selectOf('Police', 'font', FONTS) : '') +
         (hasCol(catOf(it.code), stOf(it, 'var')) ? selectOf('Couleur', 'col', COLORS.map(function (c) { return c[0]; })) : '') + '</div>' +
-      '<div style="margin-top:4px">' +
+      '<div style="margin-top:3px">' +
         '<button type="button" data-act="ctrh" class="chip">Centrer H</button>' +
         '<button type="button" data-act="ctrv" class="chip">Centrer V</button>' +
         '<button type="button" data-act="full" class="chip">Pleine largeur</button>' +
@@ -844,9 +843,9 @@ function pageMain(cur, C, S, plat, LO) {
         (on && first ? '<button type="button" data-act="add" data-code="' + c.code + '" class="sq sm" style="font-size:16px">+</button>' : '');
       return '<div class="row' + (on && idx === sel ? ' sel' : '') + '">' +
         '<input type="checkbox" data-act="toggle" data-code="' + c.code + '" data-i="' + idx + '"' + (on ? ' checked' : '') + ' style="margin:0;flex:0 0 auto">' +
-        '<div data-act="sel" data-i="' + idx + '" style="flex:1 1 60px;min-width:60px;overflow-wrap:break-word;font-size:13px;line-height:28px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
+        '<div data-act="sel" data-i="' + idx + '" style="flex:1 1 60px;min-width:60px;overflow-wrap:break-word;font-size:12.5px;line-height:22px;cursor:' + (on ? 'pointer' : 'default') + '">' + name +
         (on && isBad(idx) ? '<br><small style="color:var(--danger)">depasse ou chevauche</small>' : '') + '</div>' +
-        (actions ? '<div style="display:flex;gap:4px;margin-left:auto;flex:0 0 auto">' + actions + '</div>' : '') + '</div>';
+        (actions ? '<div style="display:flex;gap:3px;margin-left:auto;flex:0 0 auto">' + actions + '</div>' : '') + '</div>';
     }
     var tabs = TABS.map(function (t) {
       var n = countIn(t[0]);
@@ -888,7 +887,6 @@ function pageMain(cur, C, S, plat, LO) {
     $('slotpanel').addEventListener('click', function (e) {
       var t = e.target, act = t.getAttribute('data-act');
       if (!act) return;
-      if (act === 'pas') { STEP = +t.getAttribute('data-v'); renderPanel(); return; }
       if (act === 'del') { items.splice(sel, 1); sel = -1; renderAll(); return; }
       editSlot(function (it) {
         if (act === 'nudge') it[t.getAttribute('data-k')] += +t.getAttribute('data-d') * STEP;
@@ -899,6 +897,13 @@ function pageMain(cur, C, S, plat, LO) {
         else if (act === 'front') { items.splice(sel, 1); items.push(it); sel = items.length - 1; }
         else if (act === 'back') { items.splice(sel, 1); items.unshift(it); sel = 0; }
       });
+    });
+    // Pas (px) saisi au centre de la croix : lu en direct, sans reconstruire le panneau
+    // (sinon la frappe perdrait le focus/curseur du champ).
+    $('slotpanel').addEventListener('input', function (e) {
+      if (e.target.getAttribute('data-act') !== 'stepval') return;
+      var n = parseInt(e.target.value, 10);
+      if (!isNaN(n) && n > 0) STEP = n;
     });
     $('slotpanel').addEventListener('change', function (e) {
       var st = e.target.getAttribute('data-st');
@@ -1070,13 +1075,13 @@ function configHtml() {
     'button:active{box-shadow:none;transform:translateY(1px)}' +
     'select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:1px}' +
     'small{color:var(--on-surface-var);font-size:12.5px}' +
-    '.card{background:var(--surface);border-radius:var(--r-lg);padding:var(--sp-3);box-shadow:0 1px 4px rgba(0,0,0,.3)}' +
-    '.chip{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:38px;margin:0 6px 4px 0;' +
-    'padding:0 14px;font-size:14px;font-weight:600;border-radius:999px;background:var(--surface-2);color:var(--on-surface)}' +
+    '.card{background:var(--surface);border-radius:var(--r-lg);padding:10px;box-shadow:0 1px 4px rgba(0,0,0,.3)}' +
+    '.chip{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:34px;margin:0 4px 3px 0;' +
+    'padding:0 10px;font-size:13px;font-weight:600;border-radius:999px;background:var(--surface-2);color:var(--on-surface)}' +
     '.chip.active{background:var(--primary);color:var(--on-primary)}' +
-    '.sq{width:44px;height:44px;min-height:0;padding:0;font-size:17px;border-radius:var(--r-sm);background:var(--surface-2)}' +
-    '.sq.sm{width:28px;height:28px;font-size:12px}' +
-    '.row{background:var(--surface);border-radius:var(--r-md);padding:7px 10px;margin-bottom:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}' +
+    '.sq{width:36px;height:36px;min-height:0;padding:0;font-size:15px;border-radius:var(--r-sm);background:var(--surface-2)}' +
+    '.sq.sm{width:24px;height:24px;font-size:11px}' +
+    '.row{background:var(--surface);border-radius:var(--r-md);padding:4px 8px;margin-bottom:3px;display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}' +
     '.row.sel{background:var(--selected)}' +
     '.dispo-row{display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin:8px 0}' +
     '</style></head><body><div style="font-size:12px;opacity:.75;margin-bottom:8px">Source m\u00e9t\u00e9o : ' + cur.wx_src + '</div><div id="app"></div>' +
