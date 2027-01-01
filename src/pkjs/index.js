@@ -886,9 +886,20 @@ function pageMain(cur, C, S, plat, LO) {
     sel = items.length - 1;
     return true;
   }
+  function slotsToStr() {
+    return items.map(function (it) {
+      return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');   // 7 champs
+    }).join(',');
+  }
   function renderAll() {
     drawCanvas(); renderPanel(); renderLayers();
     $('slotwarn').innerHTML = anyBad() ? '<div class="card" style="background:var(--danger-bg);color:var(--danger);margin-top:10px">Attention : un ou plusieurs elements depassent l\'ecran ou se chevauchent. C\'est possible : l\'enregistrement reste autorise.</div>' : '';
+    // Note : pas d'auto-sauvegarde possible ici. Cette page est ouverte via une URL data: (voir
+    // configHtml()), et Chrome/le webview interdisent purement et simplement localStorage sur les
+    // pages data: ("Storage is disabled inside 'data:' URLs") - verifie par test. Tant que cette
+    // page reste ouverte, les modifications non enregistrees existent uniquement en memoire (tableau
+    // items) : si la page/l'emulateur se ferme avant le clic sur Save, elles sont perdues, sans
+    // solution cote code.
   }
   function editSlot(fn) { if (sel < 0) return; fn(items[sel]); renderAll(); }
   function wireSlots() {
@@ -1013,10 +1024,7 @@ function pageMain(cur, C, S, plat, LO) {
   $('lat').value = cur.lat;
   $('lon').value = cur.lon;
   $('ok').onclick = function () {
-    var slotsStr = items.map(function (it) {
-      return [it.code, it.x, it.y, it.w, it.h, it.style || 0, it.outline || 0].join(':');   // 7 champs
-    }).join(',');
-    var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsStr };
+    var o = { lat: $('lat').value, lon: $('lon').value, cc: JSON.stringify(CC), slots: slotsToStr() };
     ids.forEach(function (k) { o[k] = $(k).value; });
     var q = (location.search.match(/return_to=([^&]+)/) || [])[1];
     var r = q ? decodeURIComponent(q) : 'pebblejs://close#';
