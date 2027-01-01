@@ -783,7 +783,9 @@ function pageMain(cur, C, S, plat, LO) {
       g.strokeRect(it.x + 0.5, it.y + 0.5, it.w - 1, it.h - 1);
     });
   }
-  var STEP = 1;   // pas des fleches de la croix, en pixels (1, 5 ou 10)
+  var STEP = 1;   // pas des fleches de la croix, en pixels
+  var STEP_PRESETS = [1, 5, 10];
+  var stepCustom = false;   // true : affiche le champ libre a la place du menu 1/5/10/Personnalise
   function renderPanel() {
     var box = $('slotpanel');
     if (sel < 0) { box.innerHTML = ''; return; }
@@ -801,15 +803,26 @@ function pageMain(cur, C, S, plat, LO) {
     function arrow(k, d, s) {
       return '<button type="button" data-act="nudge" data-k="' + k + '" data-d="' + d + '" class="sq" style="margin:1px">' + s + '</button>';
     }
-    // Le champ au centre de la croix fixe le pas (px) applique par un appui sur une des 4 fleches :
-    // un seul champ suffit pour les deux axes, pas besoin de boutons 1/5/10px separes.
+    // Centre de la croix : fixe le pas (px) applique par un appui sur une des 4 fleches (un seul
+    // reglage pour les deux axes). Menu 1 / 5 / 10 / Personnalise ; ce dernier choix affiche un
+    // champ libre a la place, pour taper n'importe quelle valeur.
+    var stepCenter;
+    if (stepCustom) {
+      stepCenter = '<input type="number" data-act="stepval" value="' + STEP + '" min="1" aria-label="Pas en pixels (personnalise)" ' +
+        'style="width:100%;height:30px;min-height:0;text-align:center;font-size:12px;padding:0;' +
+        'border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--on-surface)">';
+    } else {
+      var stepOpts = STEP_PRESETS.map(function (s) {
+        return '<option value="' + s + '"' + (s === STEP ? ' selected' : '') + '>' + s + '</option>';
+      }).join('') + '<option value="custom">...</option>';
+      stepCenter = '<select data-act="stepsel" aria-label="Pas en pixels" ' +
+        'style="width:100%;height:30px;min-height:0;text-align:center;font-size:12px;padding:0 2px;' +
+        'border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--on-surface)">' +
+        stepOpts + '</select>';
+    }
     var cross = '<div style="display:grid;grid-template-columns:36px 36px 36px;gap:2px;justify-content:center;align-items:center">' +
       '<span></span>' + arrow('y', -1, '&#9650;') + '<span></span>' +
-      arrow('x', -1, '&#9664;') +
-      '<input type="number" data-act="stepval" value="' + STEP + '" min="1" aria-label="Pas en pixels" ' +
-        'style="width:100%;height:30px;min-height:0;text-align:center;font-size:12px;padding:0;' +
-        'border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--on-surface)">' +
-      arrow('x', 1, '&#9654;') +
+      arrow('x', -1, '&#9664;') + stepCenter + arrow('x', 1, '&#9654;') +
       '<span></span>' + arrow('y', 1, '&#9660;') + '<span></span></div>';
     box.innerHTML = '<div class="card" style="overflow:hidden">' +
       '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px">' +
@@ -891,7 +904,7 @@ function pageMain(cur, C, S, plat, LO) {
     $('slotpanel').addEventListener('click', function (e) {
       var t = e.target, act = t.getAttribute('data-act');
       if (!act) return;
-      if (act === 'stepval') return;   // laisser le champ recevoir le focus/la frappe, pas de reconstruction du panneau
+      if (act === 'stepval' || act === 'stepsel') return;   // laisser le champ/menu recevoir le focus/la frappe, pas de reconstruction du panneau
       if (act === 'del') { items.splice(sel, 1); sel = -1; renderAll(); return; }
       editSlot(function (it) {
         if (act === 'nudge') it[t.getAttribute('data-k')] += +t.getAttribute('data-d') * STEP;
@@ -911,6 +924,12 @@ function pageMain(cur, C, S, plat, LO) {
       if (!isNaN(n) && n > 0) STEP = n;
     });
     $('slotpanel').addEventListener('change', function (e) {
+      if (e.target.getAttribute('data-act') === 'stepsel') {
+        var sel2 = e.target.value;
+        if (sel2 === 'custom') { stepCustom = true; } else { STEP = +sel2; stepCustom = false; }
+        renderPanel();
+        return;
+      }
       var st = e.target.getAttribute('data-st');
       if (st && sel >= 0) { var sv = +e.target.value; editSlot(function (it) { setSt(it, st, sv); }); return; }
       var k = e.target.getAttribute('data-k');
