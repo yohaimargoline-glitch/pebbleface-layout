@@ -738,10 +738,14 @@ function pageMain(cur, C, S, plat, LO) {
     });
     return out;
   }
-  // Ecran cible : la hauteur depend du modele de montre (memes valeurs que l'ancien prototype).
-  var PLATFORM_H = { aplite: 168, basalt: 168, diorite: 168, chalk: 180, emery: 228, flint: 228, gabbro: 228 };
+  // Grille de reference FIXE 144x168, quelle que soit la montre : c'est ce que DX()/DY() utilisent
+  // cote firmware (main.c) pour mettre chaque element a l'echelle du vrai ecran au dessin. Si ce
+  // canevas variait ici selon la plateforme, les coordonnees choisies ici (sur un canevas different)
+  // ne correspondraient plus a ce que DX()/DY() appliquent reellement sur la montre -> decalages et
+  // chevauchements qui n'existent que dans l'editeur, ou inversement qui n'apparaissent que sur la
+  // montre. (plat n'est donc plus utilise pour la taille du canevas de disposition.)
   var W_REF = 144;
-  var screenH = PLATFORM_H[plat] || 168;
+  var screenH = 168;
   var SCALE = 1;   // apercu proche de la taille reelle de l'ecran de la montre (144x168), pas agrandi
   var items = parseSlotsStr(cur.slots);
   if (!items.length) items = [
