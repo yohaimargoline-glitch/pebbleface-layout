@@ -887,6 +887,7 @@ function pageMain(cur, C, S, plat, LO) {
     $('slotpanel').addEventListener('click', function (e) {
       var t = e.target, act = t.getAttribute('data-act');
       if (!act) return;
+      if (act === 'stepval') return;   // laisser le champ recevoir le focus/la frappe, pas de reconstruction du panneau
       if (act === 'del') { items.splice(sel, 1); sel = -1; renderAll(); return; }
       editSlot(function (it) {
         if (act === 'nudge') it[t.getAttribute('data-k')] += +t.getAttribute('data-d') * STEP;
