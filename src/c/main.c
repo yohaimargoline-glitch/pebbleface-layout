@@ -106,7 +106,12 @@ static int s_fclock = 0, s_flz = 0, s_fdate = 0, s_ftemp = 0;  // formats (0 = s
 static int s_round = 0;           // arrondi : 0 selon l'horaire, 1 toujours inferieur, 2 toujours superieur, 3 au plus proche
 static bool s_simple = false;     // mise en page simplifiee
 static bool s_data = false;       // simplifiee, variante "data" (inspiree de DATALOAD), 144x168 seulement
-static bool s_slot_test = false;  // prototype : disposition personnalisable (desactive par defaut, aucun impact)
+// Disposition personnalisable : n'est active QUE si ce choix est explicitement selectionne dans le
+// menu Layout du telephone (SIMPLE == 3). Avant, ce mode s'activait tout seul des qu'au moins un
+// element etait enregistre (s_nslots > 0), ce qui empechait de revenir a Full/Simple/Data sans
+// supprimer tous les elements. Les elements enregistres restent en memoire meme quand ce mode est
+// desactive : on peut repasser sur "Personnalise" sans tout reconfigurer.
+static bool s_custom_layout = false;
 static int s_lblpos = 0;          // position des 3 lettres : 0 cote, 1 au-dessus de l'heure, 2 en dessous
 static bool s_bigz = false;       // horaires en grands chiffres, titres en filigrane
 static GColor s_cellbg, s_force;
@@ -2621,7 +2626,7 @@ static void __attribute__((noinline)) draw_slots_test(GContext *ctx, const Day *
 static void draw_page_main(Layer *layer, GContext *ctx, const Day *today,
                            time_t now, int nowm, int off) {
   prepare(layer, today, now, nowm, off);
-  if (s_slot_test) { draw_slots_test(ctx, today); return; }   // prototype : disposition personnalisable (test)
+  if (s_custom_layout && s_nslots > 0) { draw_slots_test(ctx, today); return; }   // mode "Personnalise" choisi ET au moins un element enregistre
   if (s_data) { draw_page_data(ctx); return; }
   s_cn = 0;
   RESET_NB();
@@ -2999,9 +3004,12 @@ static void inbox_handler(DictionaryIterator *it, void *ctx) {
     persist_write_int(PK_STYLE, s_style);
   }
   if ((t = dict_find(it, MESSAGE_KEY_SIMPLE))) {
-    s_simple = t->value->int32 >= 1;
-    s_data = t->value->int32 == 2;
-    persist_write_int(PK_SIMPLE, t->value->int32);
+    // 0 = Full, 1 = Simple, 2 = Data, 3 = Personnalise (disposition libre, voir s_custom_layout).
+    const int v = t->value->int32;
+    s_simple = v == 1 || v == 2;
+    s_data = v == 2;
+    s_custom_layout = v == 3;
+    persist_write_int(PK_SIMPLE, v);
   }
   if ((t = dict_find(it, MESSAGE_KEY_ZTZ))) { s_ztz = t->value->int32; s_ztzset = s_ztz != NO_ZONE; persist_write_int(PK_ZTZ, s_ztz); }
   if ((t = dict_find(it, MESSAGE_KEY_FC)) && t->length >= 21) {
@@ -3030,7 +3038,7 @@ static void inbox_handler(DictionaryIterator *it, void *ctx) {
     persist_write_data(PK_CELLCOL, s_cc, 40);
   }
   if ((t = dict_find(it, MESSAGE_KEY_SLOTS))) {
-    if (slots_receive(t->value->data, t->length)) s_slot_test = s_nslots > 0;
+    slots_receive(t->value->data, t->length);   // met a jour s_nslots ; l'activation du mode reste pilotee par SIMPLE==3
   }
   if ((t = dict_find(it, MESSAGE_KEY_BIGZ))) {
     s_bigz = t->value->int32 == 1;
@@ -3073,13 +3081,13 @@ static void load_settings(void) {
   if (persist_exists(PK_STYLE)) s_style = persist_read_int(PK_STYLE) == 1;
   if (persist_exists(PK_PAT)) s_pat = persist_read_int(PK_PAT);
   if (persist_exists(PK_OPTS)) apply_opts(persist_read_int(PK_OPTS));
-  if (persist_exists(PK_SIMPLE)) { int v = persist_read_int(PK_SIMPLE); s_simple = v >= 1; s_data = v == 2; }
+  if (persist_exists(PK_SIMPLE)) { int v = persist_read_int(PK_SIMPLE); s_simple = v == 1 || v == 2; s_data = v == 2; s_custom_layout = v == 3; }
   if (persist_exists(PK_SLEEPG)) s_sleepg = persist_read_int(PK_SLEEPG);
   if (persist_exists(PK_ZTZ)) { s_ztz = persist_read_int(PK_ZTZ); s_ztzset = s_ztz != NO_ZONE; }
   if (persist_exists(PK_FC)) persist_read_data(PK_FC, &s_fc, sizeof s_fc);
   if (persist_exists(PK_LBL)) { s_lblpos = persist_read_int(PK_LBL); if (s_lblpos < 0 || s_lblpos > 2) s_lblpos = 0; }
   if (persist_exists(PK_CELLCOL)) persist_read_data(PK_CELLCOL, s_cc, 40);
-  if (persist_exists(PK_NSLOTS)) { slots_load(); s_slot_test = s_nslots > 0; }
+  if (persist_exists(PK_NSLOTS)) slots_load();   // s_nslots seul ; l'activation du mode reste pilotee par SIMPLE==3
   if (persist_exists(PK_BIGZ)) s_bigz = persist_read_int(PK_BIGZ) == 1;
   if (persist_exists(PK_CITY)) persist_read_string(PK_CITY, s_city, sizeof s_city);
   if (persist_exists(PK_WTIME)) {

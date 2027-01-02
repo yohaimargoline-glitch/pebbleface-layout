@@ -400,7 +400,7 @@ var STR = {
     f_date: 'Date order', o_e0: 'Auto (watch language)', o_e1: 'Day/Month', o_e2: 'Month/Day',
     f_temp: 'Temperature', o_p0: 'Auto (watch language)', o_p1: 'Celsius (\u00b0C)', o_p2: 'Fahrenheit (\u00b0F)',
     lbl: '3-letter titles (צאת, פלג, מ״ג): position (Hebrew only; other watches: simplified layout only)', o_q0: 'On the side (stacked)', o_q1: 'Above the time', o_q2: 'Below the time',
-    simple: 'Layout', o_s0: 'Full (all lines)', o_s1: 'Simplified (no molad, Rosh Chodesh, next holiday)', o_s2: 'Simplified, data layout (7-day weather, Hebrew titles)', sleepg: 'Sleep goal (data layout)', o_g12: '6 h', o_g13: '6.5 h', o_g14: '7 h', o_g15: '7.5 h', o_g16: '8 h', o_g17: '8.5 h', o_g18: '9 h', o_g19: '9.5 h', o_g20: '10 h',
+    simple: 'Layout', o_s0: 'Full (all lines)', o_s1: 'Simplified (no molad, Rosh Chodesh, next holiday)', o_s2: 'Simplified, data layout (7-day weather, Hebrew titles)', o_s3: 'Custom (free layout, see Disposition below)', sleepg: 'Sleep goal (data layout)', o_g12: '6 h', o_g13: '6.5 h', o_g14: '7 h', o_g15: '7.5 h', o_g16: '8 h', o_g17: '8.5 h', o_g18: '9 h', o_g19: '9.5 h', o_g20: '10 h',
     f_inv: 'Colors', o_i0: 'White text on black', o_i1: 'Black text on white',
     opin: 'Halachic opinions', opinnote: 'Default: Rabbi Ovadia Yosef.',
     alot: 'Alot HaShachar (עלות השחר)', o_a0: '72 proportional min (Rav Ovadia)', o_a1: '72 fixed min',
@@ -437,7 +437,7 @@ var STR = {
     f_date: 'סדר התאריך', o_e0: 'אוטומטי (שפת השעון)', o_e1: 'יום/חודש', o_e2: 'חודש/יום',
     f_temp: 'טמפרטורה', o_p0: 'אוטומטי (שפת השעון)', o_p1: 'צלזיוס (\u00b0C)', o_p2: 'פרנהייט (\u00b0F)',
     lbl: 'כותרות בשלוש אותיות (צאת, פלג, מ״ג): מיקום (בעברית בלבד; בשאר השעונים רק בתצוגה מפושטת)', o_q0: 'בצד (אחת מתחת לשנייה)', o_q1: 'מעל השעה', o_q2: 'מתחת לשעה',
-    simple: 'פריסה', o_s0: 'מלאה (כל השורות)', o_s1: 'מפושטת (בלי מולד, ראש חודש וחג הבא)', o_s2: 'מפושטת, פריסת נתונים (מזג אוויר ל-7 ימים)', sleepg: 'יעד שינה (פריסת נתונים)', o_g12: '6 ש׳', o_g13: '6.5 ש׳', o_g14: '7 ש׳', o_g15: '7.5 ש׳', o_g16: '8 ש׳', o_g17: '8.5 ש׳', o_g18: '9 ש׳', o_g19: '9.5 ש׳', o_g20: '10 ש׳',
+    simple: 'פריסה', o_s0: 'מלאה (כל השורות)', o_s1: 'מפושטת (בלי מולד, ראש חודש וחג הבא)', o_s2: 'מפושטת, פריסת נתונים (מזג אוויר ל-7 ימים)', o_s3: 'אישית (פריסה חופשית, ראו "Disposition" למטה)', sleepg: 'יעד שינה (פריסת נתונים)', o_g12: '6 ש׳', o_g13: '6.5 ש׳', o_g14: '7 ש׳', o_g15: '7.5 ש׳', o_g16: '8 ש׳', o_g17: '8.5 ש׳', o_g18: '9 ש׳', o_g19: '9.5 ש׳', o_g20: '10 ש׳',
     f_inv: 'צבעים', o_i0: 'כתב לבן על רקע שחור', o_i1: 'כתב שחור על רקע לבן',
     opin: 'דעות הלכתיות', opinnote: 'ברירת מחדל: הרב עובדיה יוסף.',
     alot: 'עלות השחר (Alot HaShachar)', o_a0: '72 דקות זמניות (הרב עובדיה)', o_a1: '72 דקות קבועות',
@@ -486,7 +486,7 @@ function pageMain(cur, C, S, plat, LO) {
     ['candle', 'candle', [[0, 'o_cauto'], [18, '18'], [20, '20'], [22, '22'], [30, '30'], [40, '40']]],
     ['israel', 'hol', [[0, 'o_hauto'], [1, 'o_hil'], [2, 'o_hdi']]],
     ['lang', 'lang', [[0, 'o_lhe'], [1, 'o_len']]],
-    ['simple', 'simple', [[0, 'o_s0'], [1, 'o_s1'], [2, 'o_s2']]],
+    ['simple', 'simple', [[0, 'o_s0'], [1, 'o_s1'], [2, 'o_s2'], [3, 'o_s3']]],
     ['sleepg', 'sleepg', [[12, 'o_g12'], [13, 'o_g13'], [14, 'o_g14'], [15, 'o_g15'], [16, 'o_g16'], [17, 'o_g17'], [18, 'o_g18'], [19, 'o_g19'], [20, 'o_g20']]],
     ['bigz', 'tim', [[0, 'o_t0'], [1, 'o_t1']]],
     ['lbl', 'lbl', [[0, 'o_q0'], [1, 'o_q1'], [2, 'o_q2']]],
@@ -702,6 +702,40 @@ function pageMain(cur, C, S, plat, LO) {
     { code: 'ROSH', tab: 'zmanim', label: 'Roch Hodech', w: [144, 100], h: [16], sample: 'Roch Hodech', font: true, col: true, v: ['Titre + dates', 'Dates'] },
     { code: 'BT', tab: 'statut', label: 'Bluetooth', w: [10], h: [10], sample: '•', v: ['Point'] }
   ];
+  // Points de depart approximatifs pour le canevas, inspires du contenu des 3 dispositions integrees
+  // (Full/Simple/Data). Ces dispositions empilent leurs lignes dynamiquement dans le firmware (pas de
+  // X/Y fixes) : ceci n'est donc pas une reproduction pixel pres, seulement une base a ajuster ensuite.
+  var LAYOUT_PRESETS = {
+    full: [
+      { code: 'HDATE', x: 0, y: 0, w: 144, h: 24, style: 0, outline: 0 },
+      { code: 'CLOCK', x: 0, y: 24, w: 144, h: 48, style: 0, outline: 0 },
+      { code: 'SUN', x: 0, y: 72, w: 52, h: 24, style: 0, outline: 0 },
+      { code: 'TEMP', x: 60, y: 72, w: 25, h: 15, style: 0, outline: 0 },
+      { code: 'BATTERY', x: 100, y: 72, w: 20, h: 14, style: 0, outline: 0 },
+      { code: 'HORAIRES', x: 0, y: 96, w: 140, h: 30, style: 0, outline: 0 },
+      { code: 'FETE', x: 0, y: 126, w: 48, h: 22, style: 1, outline: 0 },
+      { code: 'PARACHA', x: 50, y: 126, w: 42, h: 20, style: 0, outline: 0 },
+      { code: 'MOLAD', x: 0, y: 148, w: 144, h: 16, style: 0, outline: 0 }
+    ],
+    simple: [
+      { code: 'HDATE', x: 0, y: 0, w: 144, h: 24, style: 0, outline: 0 },
+      { code: 'CLOCK', x: 0, y: 24, w: 144, h: 48, style: 0, outline: 0 },
+      { code: 'SUN', x: 0, y: 72, w: 52, h: 24, style: 0, outline: 0 },
+      { code: 'TEMP', x: 60, y: 72, w: 25, h: 15, style: 0, outline: 0 },
+      { code: 'BATTERY', x: 100, y: 72, w: 20, h: 14, style: 0, outline: 0 },
+      { code: 'HORAIRES', x: 0, y: 96, w: 140, h: 30, style: 0, outline: 0 },
+      { code: 'CITY', x: 0, y: 126, w: 34, h: 20, style: 0, outline: 0 },
+      { code: 'BT', x: 40, y: 126, w: 10, h: 10, style: 0, outline: 0 }
+    ],
+    data: [
+      { code: 'HDATE', x: 0, y: 0, w: 144, h: 24, style: 0, outline: 0 },
+      { code: 'CLOCK', x: 0, y: 24, w: 144, h: 48, style: 0, outline: 0 },
+      { code: 'FORECAST7', x: 0, y: 72, w: 144, h: 52, style: 0, outline: 0 },
+      { code: 'HORAIRES', x: 0, y: 124, w: 140, h: 30, style: 0, outline: 0 },
+      { code: 'BATTERY', x: 0, y: 154, w: 20, h: 14, style: 0, outline: 0 },
+      { code: 'BT', x: 30, y: 154, w: 10, h: 10, style: 0, outline: 0 }
+    ]
+  };
   var MAX_ITEMS = 32;   // limite de la montre (MAX_SLOTS dans main.c)
   var TABS = [['date', 'Date/Heure'], ['zmanim', 'Horaires'], ['statut', 'Statut'], ['divers', 'Divers']];
   var curTab = 'date';
@@ -902,6 +936,19 @@ function pageMain(cur, C, S, plat, LO) {
     // solution cote code.
   }
   function editSlot(fn) { if (sel < 0) return; fn(items[sel]); renderAll(); }
+  function loadPreset(key) {
+    var preset = LAYOUT_PRESETS[key];
+    if (!preset) return;
+    if (items.length) {
+      var ok = true;
+      try { ok = window.confirm('Remplacer le contenu actuel du canevas par ce point de depart ?'); } catch (eConf) { ok = true; }
+      if (!ok) return;
+    }
+    items = preset.map(function (p) { return { code: p.code, x: p.x, y: p.y, w: p.w, h: p.h, style: p.style || 0, outline: p.outline || 0 }; });
+    sel = items.length ? 0 : -1;
+    if (items.length) curTab = catOf(items[0].code).tab;
+    renderAll();
+  }
   function wireSlots() {
     // Toucher un bloc de l'apercu le selectionne (le dernier dessine, donc celui du dessus, est pris en premier).
     $('slotcv').addEventListener('click', function (e) {
@@ -975,9 +1022,21 @@ function pageMain(cur, C, S, plat, LO) {
       }
       renderAll();
     });
+    $('slotpresets').addEventListener('click', function (e) {
+      var k = e.target.getAttribute('data-preset');
+      if (k) loadPreset(k);
+    });
   }
   h += '</div><div class="wide"><h1>Disposition</h1>' +
-       '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible).</small>' +
+       '<small>Touchez un bloc de l\'apercu pour le selectionner, puis reglez X, Y, W (largeur) et H (hauteur) au pixel pres. Le bloc orange est celui qui est selectionne ; les rouges depassent l\'ecran ou se chevauchent (l\'enregistrement reste possible). ' +
+       'Cette disposition ne s\'affiche sur la montre que si le Layout ci-dessus est regle sur \u00ab\u00a0Personnalise\u00a0\u00bb (les elements choisis ici restent en memoire entre-temps).</small>' +
+       '<div style="margin:8px 0">' +
+       '<small style="display:block;margin-bottom:4px">Partir d\'un point de depart (remplace le contenu actuel) :</small>' +
+       '<div id="slotpresets">' +
+       '<button type="button" class="chip" data-preset="full">Full</button>' +
+       '<button type="button" class="chip" data-preset="simple">Simple</button>' +
+       '<button type="button" class="chip" data-preset="data">Data</button>' +
+       '</div></div>' +
        '<div id="slotbox">' +
        '<div class="dispo-row">' +
        '<div id="slotleft" style="flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:8px">' +
